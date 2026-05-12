@@ -3,22 +3,34 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AppLayout } from "@/components/AppLayout";
-import { StatsCard } from "@/components/StatsCard";
 import {
-  Activity,
-  Clock,
-  AlertTriangle,
-  Calendar,
-  FileText,
-} from "lucide-react";
+  Row,
+  Col,
+  Card,
+  Statistic,
+  List,
+  Tag,
+  Typography,
+  Space,
+} from "antd";
+import {
+  FileTextOutlined,
+  RiseOutlined,
+  WarningOutlined,
+  CalendarOutlined,
+  PlusOutlined,
+  UnorderedListOutlined,
+} from "@ant-design/icons";
 import {
   REFERRAL_STATUS_LABELS,
   URGENCY_LEVEL_LABELS,
-  REFERRAL_STATUS_COLORS,
-  URGENCY_LEVEL_COLORS,
+  REFERRAL_STATUS_TAG_COLORS,
+  URGENCY_LEVEL_TAG_COLORS,
 } from "@/types";
 import { formatDateTime } from "@/lib/utils";
 import Link from "next/link";
+
+const { Title, Text } = Typography;
 
 export default async function HomePage() {
   const session = await getServerSession(authOptions);
@@ -88,149 +100,253 @@ export default async function HomePage() {
 
   return (
     <AppLayout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">工作台</h1>
-            <p className="text-gray-500 mt-1">欢迎回来，{session.user?.name}</p>
-          </div>
-        </div>
+      <div style={{ marginBottom: 24 }}>
+        <Title level={3} style={{ marginBottom: 4 }}>
+          工作台
+        </Title>
+        <Text type="secondary">欢迎回来，{session.user?.name}</Text>
+      </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <StatsCard
-            title="总转诊数"
-            value={totalReferrals}
-            icon={<FileText className="w-6 h-6" />}
-            color="blue"
-          />
-          <StatsCard
-            title="今日新增"
-            value={todayReferrals}
-            icon={<Activity className="w-6 h-6" />}
-            color="green"
-          />
-          <StatsCard
-            title="待处理"
-            value={pendingCount}
-            icon={<AlertTriangle className="w-6 h-6" />}
-            color="orange"
-          />
-          <StatsCard
-            title="今日排班"
-            value={todaySchedules}
-            icon={<Calendar className="w-6 h-6" />}
-            color="indigo"
-          />
-        </div>
+      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+        <Col xs={24} sm={12} lg={6}>
+          <Card bordered={false} style={{ borderRadius: 8 }}>
+            <Statistic
+              title="总转诊数"
+              value={totalReferrals}
+              prefix={<FileTextOutlined style={{ color: "#1890ff" }} />}
+              valueStyle={{ color: "#1890ff" }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card bordered={false} style={{ borderRadius: 8 }}>
+            <Statistic
+              title="今日新增"
+              value={todayReferrals}
+              prefix={<RiseOutlined style={{ color: "#52c41a" }} />}
+              valueStyle={{ color: "#52c41a" }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card bordered={false} style={{ borderRadius: 8 }}>
+            <Statistic
+              title="待处理"
+              value={pendingCount}
+              prefix={<WarningOutlined style={{ color: "#fa8c16" }} />}
+              valueStyle={{ color: "#fa8c16" }}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card bordered={false} style={{ borderRadius: 8 }}>
+            <Statistic
+              title="今日排班"
+              value={todaySchedules}
+              prefix={<CalendarOutlined style={{ color: "#722ed1" }} />}
+              valueStyle={{ color: "#722ed1" }}
+            />
+          </Card>
+        </Col>
+      </Row>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100">
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
-              <h2 className="font-semibold text-gray-900">最近转诊</h2>
-              <Link
-                href="/referrals"
-                className="text-sm text-blue-600 hover:text-blue-700"
-              >
-                查看全部
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={16}>
+          <Card
+            title="最近转诊"
+            bordered={false}
+            style={{ borderRadius: 8 }}
+            extra={
+              <Link href="/referrals">
+                <Space>
+                  <UnorderedListOutlined />
+                  查看全部
+                </Space>
               </Link>
-            </div>
-            <div className="divide-y divide-gray-50">
-              {recentReferrals.length === 0 ? (
-                <div className="px-6 py-12 text-center">
-                  <Clock className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                  <p className="text-gray-500">暂无转诊记录</p>
-                </div>
-              ) : (
-                recentReferrals.map((referral) => (
-                  <Link
-                    key={referral.id}
-                    href={`/referrals/${referral.id}`}
-                    className="px-6 py-4 hover:bg-gray-50 transition-colors block"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-3">
-                          <span className="font-medium text-gray-900">
-                            {referral.patient.name}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-xs font-medium ${URGENCY_LEVEL_COLORS[referral.urgencyLevel as keyof typeof URGENCY_LEVEL_COLORS]}`}
+            }
+          >
+            <List
+              itemLayout="horizontal"
+              dataSource={recentReferrals}
+              locale={{ emptyText: "暂无转诊记录" }}
+              renderItem={(item: any) => (
+                <List.Item>
+                  <List.Item.Meta
+                    title={
+                      <Link href={`/referrals/${item.id}`}>
+                        <Space>
+                          <Text strong>{item.patient.name}</Text>
+                          <Tag
+                            color={
+                              URGENCY_LEVEL_TAG_COLORS[
+                                item.urgencyLevel as keyof typeof URGENCY_LEVEL_TAG_COLORS
+                              ]
+                            }
                           >
-                            {URGENCY_LEVEL_LABELS[referral.urgencyLevel as keyof typeof URGENCY_LEVEL_LABELS]}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-xs font-medium ${REFERRAL_STATUS_COLORS[referral.status as keyof typeof REFERRAL_STATUS_COLORS]}`}
+                            {
+                              URGENCY_LEVEL_LABELS[
+                                item.urgencyLevel as keyof typeof URGENCY_LEVEL_LABELS
+                              ]
+                            }
+                          </Tag>
+                          <Tag
+                            color={
+                              REFERRAL_STATUS_TAG_COLORS[
+                                item.status as keyof typeof REFERRAL_STATUS_TAG_COLORS
+                              ]
+                            }
                           >
-                            {REFERRAL_STATUS_LABELS[referral.status as keyof typeof REFERRAL_STATUS_LABELS]}
-                          </span>
-                        </div>
-                        <p className="text-sm text-gray-500 mt-1 truncate">
-                          {referral.chiefComplaint}
-                        </p>
-                        <p className="text-xs text-gray-400 mt-1">
-                          {referral.targetDepartment?.name} ·{" "}
-                          {formatDateTime(referral.createdAt)}
-                        </p>
-                      </div>
-                    </div>
-                  </Link>
-                ))
+                            {
+                              REFERRAL_STATUS_LABELS[
+                                item.status as keyof typeof REFERRAL_STATUS_LABELS
+                              ]
+                            }
+                          </Tag>
+                        </Space>
+                      </Link>
+                    }
+                    description={
+                      <Space direction="vertical" size={2}>
+                        <Text type="secondary">{item.chiefComplaint}</Text>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {item.targetDepartment?.name} ·{" "}
+                          {formatDateTime(item.createdAt)}
+                        </Text>
+                      </Space>
+                    }
+                  />
+                </List.Item>
               )}
-            </div>
-          </div>
+            />
+          </Card>
+        </Col>
 
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100">
-            <div className="px-6 py-4 border-b border-gray-100">
-              <h2 className="font-semibold text-gray-900">快捷操作</h2>
-            </div>
-            <div className="p-4 space-y-3">
-              {(userRole === "GENERAL_PRACTITIONER" ||
-                userRole === "ADMIN") && (
-                <Link
-                  href="/referrals/new"
-                  className="flex items-center gap-3 p-3 rounded-lg bg-blue-50 hover:bg-blue-100 transition-colors"
-                >
-                  <div className="w-10 h-10 bg-blue-600 rounded-lg flex items-center justify-center">
-                    <FileText className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <p className="font-medium text-gray-900">新建转诊</p>
-                    <p className="text-xs text-gray-500">提交新的转诊申请</p>
-                  </div>
+        <Col xs={24} lg={8}>
+          <Card
+            title="快捷操作"
+            bordered={false}
+            style={{ borderRadius: 8 }}
+          >
+            <Space direction="vertical" style={{ width: "100%" }} size={8}>
+              {(userRole === "GENERAL_PRACTITIONER" || userRole === "ADMIN") && (
+                <Link href="/referrals/new" style={{ display: "block" }}>
+                  <Card
+                    size="small"
+                    style={{
+                      background: "#e6f4ff",
+                      border: "none",
+                      borderRadius: 8,
+                      cursor: "pointer",
+                    }}
+                    hoverable
+                  >
+                    <Space>
+                      <div
+                        style={{
+                          width: 36,
+                          height: 36,
+                          background: "#1890ff",
+                          borderRadius: 8,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <PlusOutlined style={{ color: "#fff", fontSize: 16 }} />
+                      </div>
+                      <div>
+                        <Text strong>新建转诊</Text>
+                        <br />
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          提交新的转诊申请
+                        </Text>
+                      </div>
+                    </Space>
+                  </Card>
                 </Link>
               )}
 
-              <Link
-                href="/referrals"
-                className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors"
-              >
-                <div className="w-10 h-10 bg-gray-600 rounded-lg flex items-center justify-center">
-                  <Activity className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p className="font-medium text-gray-900">转诊列表</p>
-                  <p className="text-xs text-gray-500">查看所有转诊记录</p>
-                </div>
+              <Link href="/referrals" style={{ display: "block" }}>
+                <Card
+                  size="small"
+                  style={{
+                    background: "#f5f5f5",
+                    border: "none",
+                    borderRadius: 8,
+                    cursor: "pointer",
+                  }}
+                  hoverable
+                >
+                  <Space>
+                    <div
+                      style={{
+                        width: 36,
+                        height: 36,
+                        background: "#8c8c8c",
+                        borderRadius: 8,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <UnorderedListOutlined
+                        style={{ color: "#fff", fontSize: 16 }}
+                      />
+                    </div>
+                    <div>
+                      <Text strong>转诊列表</Text>
+                      <br />
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        查看所有转诊记录
+                      </Text>
+                    </div>
+                  </Space>
+                </Card>
               </Link>
 
               {(userRole === "SPECIALIST_NURSE" || userRole === "ADMIN") && (
-                <Link
-                  href="/schedules"
-                  className="flex items-center gap-3 p-3 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors"
-                >
-                  <div className="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center">
-                    <Calendar className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <p className="font-medium text-gray-900">排班管理</p>
-                    <p className="text-xs text-gray-500">查看和管理排班</p>
-                  </div>
+                <Link href="/schedules" style={{ display: "block" }}>
+                  <Card
+                    size="small"
+                    style={{
+                      background: "#f5f5f5",
+                      border: "none",
+                      borderRadius: 8,
+                      cursor: "pointer",
+                    }}
+                    hoverable
+                  >
+                    <Space>
+                      <div
+                        style={{
+                          width: 36,
+                          height: 36,
+                          background: "#722ed1",
+                          borderRadius: 8,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <CalendarOutlined
+                          style={{ color: "#fff", fontSize: 16 }}
+                        />
+                      </div>
+                      <div>
+                        <Text strong>排班管理</Text>
+                        <br />
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          查看和管理排班
+                        </Text>
+                      </div>
+                    </Space>
+                  </Card>
                 </Link>
               )}
-            </div>
-          </div>
-        </div>
-      </div>
+            </Space>
+          </Card>
+        </Col>
+      </Row>
     </AppLayout>
   );
 }

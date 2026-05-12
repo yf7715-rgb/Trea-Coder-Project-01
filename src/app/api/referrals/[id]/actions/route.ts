@@ -53,6 +53,13 @@ const ALLOWED_TRANSITIONS: Partial<Record<ReferralStatus, ReferralStatus[]>> = {
   DRAFT: ["SUBMITTED", "CANCELLED"],
 };
 
+const isScheduleExpired = (scheduleDate: Date, endTime: string): boolean => {
+  const [hours, minutes] = endTime.split(":").map(Number);
+  const scheduleEndDateTime = new Date(scheduleDate);
+  scheduleEndDateTime.setHours(hours, minutes, 0, 0);
+  return Date.now() > scheduleEndDateTime.getTime();
+};
+
 export async function POST(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -92,6 +99,7 @@ export async function POST(
       where,
       include: {
         targetDepartment: true,
+        schedule: true,
         supplementalInfos: {
           include: {
             requestUser: { select: { id: true, name: true } },
@@ -143,6 +151,11 @@ export async function POST(
       updateData.additionalInfoRequest = null;
     }
 
+    if (action === "cancel" && referral.status === "SCHEDULED") {
+      updateData.scheduleId = null;
+      updateData.appointmentTime = null;
+    }
+
     const result = await prisma.$transaction(async (tx) => {
       if (action === "requestInfo" && additionalInfo) {
         await tx.referralSupplementalInfo.create({
@@ -170,6 +183,19 @@ export async function POST(
         }
       }
 
+      if (action === "cancel" && referral.status === "SCHEDULED" && referral.scheduleId) {
+        const schedule = await tx.schedule.findUnique({
+          where: { id: referral.scheduleId },
+        });
+
+        if (schedule && schedule.currentPatients > 0) {
+          await tx.schedule.update({
+            where: { id: referral.scheduleId },
+            data: { currentPatients: { decrement: 1 } },
+          });
+        }
+      }
+
       if (action === "schedule") {
         const schedule = await tx.schedule.findUnique({
           where: { id: scheduleId },
@@ -182,6 +208,10 @@ export async function POST(
 
         if (!schedule.isActive) {
           throw new Error("400:该排班已停用");
+        }
+
+        if (isScheduleExpired(schedule.date, schedule.endTime)) {
+          throw new Error("400:该排班已过期");
         }
 
         if (schedule.currentPatients >= schedule.maxPatients) {
@@ -198,24 +228,19 @@ export async function POST(
           }
         }
 
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const scheduleDate = new Date(schedule.date);
-        scheduleDate.setHours(0, 0, 0, 0);
+        const updatedSchedule = await tx.schedule.update({
+          where: { id: scheduleId },
+          data: { currentPatients: { increment: 1 } },
+        });
 
-        if (scheduleDate < today) {
-          throw new Error("400:只能选择未来的排班");
+        if (updatedSchedule.currentPatients > updatedSchedule.maxPatients) {
+          throw new Error("400:该排班已约满");
         }
 
         updateData.scheduleId = scheduleId;
         if (appointmentTime) {
           updateData.appointmentTime = new Date(appointmentTime);
         }
-
-        await tx.schedule.update({
-          where: { id: scheduleId },
-          data: { currentPatients: { increment: 1 } },
-        });
       }
 
       const updatedReferral = await tx.referral.update({

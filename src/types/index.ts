@@ -37,6 +37,13 @@ export const URGENCY_LEVEL_COLORS: Record<UrgencyLevel, string> = {
   EMERGENCY: "bg-red-100 text-red-800",
 };
 
+export const URGENCY_LEVEL_TAG_COLORS: Record<UrgencyLevel, string> = {
+  LOW: "success",
+  MEDIUM: "warning",
+  HIGH: "orange",
+  EMERGENCY: "red",
+};
+
 export const REFERRAL_STATUS_LABELS: Record<ReferralStatus, string> = {
   DRAFT: "草稿",
   SUBMITTED: "已提交",
@@ -61,6 +68,19 @@ export const REFERRAL_STATUS_COLORS: Record<ReferralStatus, string> = {
   COMPLETED: "bg-emerald-100 text-emerald-800",
   REJECTED: "bg-red-100 text-red-800",
   CANCELLED: "bg-zinc-100 text-zinc-800",
+};
+
+export const REFERRAL_STATUS_TAG_COLORS: Record<ReferralStatus, string> = {
+  DRAFT: "default",
+  SUBMITTED: "processing",
+  PENDING_REVIEW: "warning",
+  NEEDS_MORE_INFO: "warning",
+  ACCEPTED: "success",
+  SCHEDULED: "blue",
+  IN_PROGRESS: "processing",
+  COMPLETED: "success",
+  REJECTED: "error",
+  CANCELLED: "default",
 };
 
 export const ROLE_LABELS: Record<Role, string> = {

@@ -16,7 +16,9 @@
     "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"
   },
   "dependencies": {
+    "@ant-design/icons": "^6.2.2",
     "@prisma/client": "^5.10.0",
+    "antd": "^6.3.7",
     "clsx": "^2.1.0",
     "date-fns": "^3.3.1",
     "lucide-react": "^0.344.0",
