@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String   @id @default(cuid())
+  name            String
+  email           String   @unique
+  password        String
+  role            String
+  specialty       String?
+  phone           String?
+  department      String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  createdReferrals Referral[] @relation("CreatedReferrals")
+  handledReferrals Referral[] @relation("HandledReferrals")
+  schedules       Schedule[]
+  statusLogs      ReferralStatusLog[]
+}
+
+model Patient {
+  id              String   @id @default(cuid())
+  name            String
+  idCard          String   @unique
+  gender          String
+  age             Int
+  phone           String?
+  address         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  referrals       Referral[]
+}
+
+model Department {
+  id              String   @id @default(cuid())
+  name            String
+  specialty       String   @unique
+  description     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  schedules       Schedule[]
+  referrals       Referral[]
+}
+
+model Schedule {
+  id              String   @id @default(cuid())
+  departmentId    String
+  nurseId         String?
+  date            DateTime
+  startTime       String
+  endTime         String
+  maxPatients     Int      @default(10)
+  currentPatients Int      @default(0)
+  isActive        Boolean  @default(true)
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  department      Department @relation(fields: [departmentId], references: [id])
+  nurse           User?      @relation(fields: [nurseId], references: [id])
+  referrals       Referral[]
+}
+
+model Referral {
+  id                  String        @id @default(cuid())
+  patientId           String
+  createdBy           String
+  handledBy           String?
+  targetDepartmentId  String?
+  scheduleId          String?
+  referralNumber      String        @unique
+  chiefComplaint      String
+  medicalHistory      String
+  currentMedications  String?
+  physicalExamination String?
+  diagnosis           String?
+  urgencyLevel        String
+  status              String        @default("DRAFT")
+  rejectionReason     String?
+  additionalInfoRequest String?
+  referralReason      String
+  notes               String?
+  appointmentTime     DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  patient             Patient       @relation(fields: [patientId], references: [id])
+  creator             User          @relation("CreatedReferrals", fields: [createdBy], references: [id])
+  handler             User?         @relation("HandledReferrals", fields: [handledBy], references: [id])
+  targetDepartment    Department?   @relation(fields: [targetDepartmentId], references: [id])
+  schedule            Schedule?     @relation(fields: [scheduleId], references: [id])
+  statusLogs          ReferralStatusLog[]
+  attachments         Attachment[]
+}
+
+model ReferralStatusLog {
+  id          String   @id @default(cuid())
+  referralId  String
+  userId      String
+  fromStatus  String?
+  toStatus    String
+  reason      String?
+  createdAt   DateTime @default(now())
+
+  referral    Referral @relation(fields: [referralId], references: [id])
+  user        User     @relation(fields: [userId], references: [id])
+}
+
+model Attachment {
+  id          String   @id @default(cuid())
+  referralId  String
+  fileName    String
+  fileUrl     String
+  fileType    String
+  fileSize    Int
+  description String?
+  createdAt   DateTime @default(now())
+
+  referral    Referral @relation(fields: [referralId], references: [id])
+}
