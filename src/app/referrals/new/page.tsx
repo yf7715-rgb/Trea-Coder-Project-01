@@ -10,6 +10,7 @@ import { ErrorState } from "@/components/EmptyState";
 import { URGENCY_LEVEL_LABELS, SPECIALTY_LABELS } from "@/types";
 import {
   ArrowLeft,
+  ArrowRight,
   UserPlus,
   Search,
   Check,

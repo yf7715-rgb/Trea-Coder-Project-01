@@ -70,17 +70,31 @@ export async function POST(
 
     const userRole = (session.user as any).role;
     const userId = (session.user as any).id;
+    const userSpecialty = (session.user as any).specialty;
 
     if (!ACTION_PERMISSIONS[action].includes(userRole)) {
       return errorResponse("没有权限执行此操作", 403);
     }
 
-    const referral = await prisma.referral.findUnique({
-      where: { id: params.id },
+    let where: any = { id: params.id };
+
+    if (userRole === "GENERAL_PRACTITIONER") {
+      where.createdBy = userId;
+    } else if (userRole === "SPECIALIST_NURSE" && userSpecialty) {
+      where.targetDepartment = {
+        specialty: userSpecialty,
+      };
+    }
+
+    const referral = await prisma.referral.findFirst({
+      where,
+      include: {
+        targetDepartment: true,
+      },
     });
 
     if (!referral) {
-      return errorResponse("转诊记录不存在", 404);
+      return errorResponse("转诊记录不存在或无权限操作", 404);
     }
 
     const targetStatus = ACTION_MAP[action];

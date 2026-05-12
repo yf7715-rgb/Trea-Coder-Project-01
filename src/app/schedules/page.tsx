@@ -28,7 +28,7 @@ interface Department {
   description?: string | null;
 }
 
-interface NurseUser {
+interface UserType {
   id: string;
   name: string;
   email: string;

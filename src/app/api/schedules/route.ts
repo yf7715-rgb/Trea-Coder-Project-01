@@ -78,6 +78,9 @@ export async function POST(request: NextRequest) {
     }
 
     const userRole = (session.user as any).role;
+    const userSpecialty = (session.user as any).specialty;
+    const userId = (session.user as any).id;
+
     if (userRole !== "ADMIN" && userRole !== "SPECIALIST_NURSE") {
       return errorResponse("没有权限创建排班", 403);
     }
@@ -92,11 +95,31 @@ export async function POST(request: NextRequest) {
       return errorResponse(validated.error.issues[0].message);
     }
 
+    if (userRole === "SPECIALIST_NURSE" && userSpecialty) {
+      const targetDept = await prisma.department.findUnique({
+        where: { id: validated.data.departmentId },
+      });
+
+      if (!targetDept) {
+        return errorResponse("科室不存在", 404);
+      }
+
+      if (targetDept.specialty !== userSpecialty) {
+        return errorResponse("只能为自己的专科创建排班", 403);
+      }
+    }
+
+    const createData: any = {
+      ...validated.data,
+      date: new Date(validated.data.date),
+    };
+
+    if (userRole === "SPECIALIST_NURSE") {
+      createData.nurseId = userId;
+    }
+
     const schedule = await prisma.schedule.create({
-      data: {
-        ...validated.data,
-        date: new Date(validated.data.date),
-      },
+      data: createData,
       include: {
         department: true,
         nurse: { select: { id: true, name: true } },

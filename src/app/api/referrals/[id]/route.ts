@@ -14,8 +14,22 @@ export async function GET(
       return errorResponse("未登录", 401);
     }
 
-    const referral = await prisma.referral.findUnique({
-      where: { id: params.id },
+    const userRole = (session.user as any).role;
+    const userId = (session.user as any).id;
+    const userSpecialty = (session.user as any).specialty;
+
+    let where: any = { id: params.id };
+
+    if (userRole === "GENERAL_PRACTITIONER") {
+      where.createdBy = userId;
+    } else if (userRole === "SPECIALIST_NURSE" && userSpecialty) {
+      where.targetDepartment = {
+        specialty: userSpecialty,
+      };
+    }
+
+    const referral = await prisma.referral.findFirst({
+      where,
       include: {
         patient: true,
         creator: { select: { id: true, name: true, email: true } },
@@ -33,7 +47,7 @@ export async function GET(
     });
 
     if (!referral) {
-      return errorResponse("转诊记录不存在", 404);
+      return errorResponse("转诊记录不存在或无权限访问", 404);
     }
 
     return successResponse(referral);
