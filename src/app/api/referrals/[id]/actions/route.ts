@@ -9,6 +9,7 @@ const ACTION_MAP: Record<string, ReferralStatus> = {
   accept: "ACCEPTED",
   reject: "REJECTED",
   requestInfo: "NEEDS_MORE_INFO",
+  resubmit: "SUBMITTED",
   schedule: "SCHEDULED",
   startTreatment: "IN_PROGRESS",
   complete: "COMPLETED",
@@ -19,6 +20,7 @@ const ACTION_PERMISSIONS: Record<string, string[]> = {
   accept: ["SPECIALIST_NURSE", "ADMIN"],
   reject: ["SPECIALIST_NURSE", "ADMIN"],
   requestInfo: ["SPECIALIST_NURSE", "ADMIN"],
+  resubmit: ["GENERAL_PRACTITIONER", "ADMIN"],
   schedule: ["SPECIALIST_NURSE", "ADMIN"],
   startTreatment: ["SPECIALIST_NURSE", "ADMIN"],
   complete: ["SPECIALIST_NURSE", "ADMIN"],
@@ -108,6 +110,10 @@ export async function POST(
       return errorResponse("请选择排班");
     }
 
+    if (action === "resubmit" && !reason) {
+      return errorResponse("请填写补充材料");
+    }
+
     const updateData: any = {
       status: targetStatus,
       handledBy: userId,
@@ -121,18 +127,41 @@ export async function POST(
       updateData.additionalInfoRequest = additionalInfo;
     }
 
+    if (action === "resubmit") {
+      updateData.additionalInfoRequest = null;
+    }
+
     if (action === "schedule") {
+      const schedule = await prisma.schedule.findUnique({
+        where: { id: scheduleId },
+        include: { department: true },
+      });
+
+      if (!schedule) {
+        return errorResponse("排班不存在", 404);
+      }
+
+      if (!schedule.isActive) {
+        return errorResponse("该排班已停用", 400);
+      }
+
+      if (schedule.currentPatients >= schedule.maxPatients) {
+        return errorResponse("该排班已约满", 400);
+      }
+
+      if (schedule.departmentId !== referral.targetDepartmentId) {
+        return errorResponse("排班不属于目标科室", 400);
+      }
+
+      if (userRole === "SPECIALIST_NURSE" && userSpecialty) {
+        if (schedule.department.specialty !== userSpecialty) {
+          return errorResponse("只能选择本专科的排班", 403);
+        }
+      }
+
       updateData.scheduleId = scheduleId;
       if (appointmentTime) {
         updateData.appointmentTime = new Date(appointmentTime);
-      }
-
-      const schedule = await prisma.schedule.findUnique({
-        where: { id: scheduleId },
-      });
-
-      if (schedule && schedule.currentPatients >= schedule.maxPatients) {
-        return errorResponse("该排班已约满", 400);
       }
 
       await prisma.schedule.update({

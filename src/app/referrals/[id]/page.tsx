@@ -213,6 +213,9 @@ export default function ReferralDetailPage({
     (referral?.status === "SUBMITTED" ||
       referral?.status === "NEEDS_MORE_INFO" ||
       referral?.status === "SCHEDULED");
+  const canResubmit =
+    (userRole === "GENERAL_PRACTITIONER" || userRole === "ADMIN") &&
+    referral?.status === "NEEDS_MORE_INFO";
 
   const handleAction = async (action: string) => {
     setActionLoading(action);
@@ -224,6 +227,9 @@ export default function ReferralDetailPage({
       }
       if (action === "requestInfo" && actionReason) {
         body.additionalInfo = actionReason;
+      }
+      if (action === "resubmit" && actionReason) {
+        body.reason = actionReason;
       }
       if (action === "schedule" && selectedSchedule) {
         body.scheduleId = selectedSchedule;
@@ -339,6 +345,12 @@ export default function ReferralDetailPage({
             >
               <Check className="w-4 h-4" />
               完成诊疗
+            </Button>
+          )}
+          {canResubmit && (
+            <Button onClick={() => setShowActionModal("resubmit")}>
+              <FileText className="w-4 h-4" />
+              补充材料后重新提交
             </Button>
           )}
           {canCancel && (
@@ -567,6 +579,7 @@ export default function ReferralDetailPage({
               <h2 className="text-lg font-semibold text-gray-900">
                 {showActionModal === "reject" && "拒绝转诊"}
                 {showActionModal === "requestInfo" && "退回补充材料"}
+                {showActionModal === "resubmit" && "补充材料重新提交"}
                 {showActionModal === "accept" && "确认接收"}
                 {showActionModal === "schedule" && "安排就诊"}
               </h2>
@@ -584,10 +597,13 @@ export default function ReferralDetailPage({
 
             <div className="p-6">
               {(showActionModal === "reject" ||
-                showActionModal === "requestInfo") && (
+                showActionModal === "requestInfo" ||
+                showActionModal === "resubmit") && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {showActionModal === "reject" ? "拒绝原因" : "需要补充的信息"}
+                    {showActionModal === "reject" && "拒绝原因"}
+                    {showActionModal === "requestInfo" && "需要补充的信息"}
+                    {showActionModal === "resubmit" && "补充材料内容"}
                     <span className="text-red-500"> *</span>
                   </label>
                   <textarea
@@ -597,7 +613,9 @@ export default function ReferralDetailPage({
                     placeholder={
                       showActionModal === "reject"
                         ? "请说明拒绝的原因..."
-                        : "请说明需要补充哪些材料或信息..."
+                        : showActionModal === "requestInfo"
+                        ? "请说明需要补充哪些材料或信息..."
+                        : "请填写补充的材料内容..."
                     }
                     className="w-full px-4 py-2.5 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
                   />
@@ -676,7 +694,8 @@ export default function ReferralDetailPage({
                 loading={actionLoading === showActionModal}
                 disabled={
                   (showActionModal === "reject" ||
-                    showActionModal === "requestInfo") &&
+                    showActionModal === "requestInfo" ||
+                    showActionModal === "resubmit") &&
                   !actionReason.trim()
                 }
               >
