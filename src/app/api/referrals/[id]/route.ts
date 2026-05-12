@@ -42,6 +42,13 @@ export async function GET(
           },
           orderBy: { createdAt: "asc" },
         },
+        supplementalInfos: {
+          include: {
+            requestUser: { select: { id: true, name: true } },
+            responseUser: { select: { id: true, name: true } },
+          },
+          orderBy: { requestedAt: "desc" },
+        },
         attachments: true,
       },
     });

@@ -15,6 +15,8 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const departmentId = searchParams.get("departmentId");
     const date = searchParams.get("date");
+    const startDateParam = searchParams.get("startDate");
+    const endDateParam = searchParams.get("endDate");
     const includeInactive = searchParams.get("includeInactive") === "true";
     const userSpecialty = (session.user as any).specialty;
     const userRole = (session.user as any).role;
@@ -29,14 +31,23 @@ export async function GET(request: NextRequest) {
       where.departmentId = departmentId;
     }
 
-    if (date) {
-      const startDate = new Date(date);
-      startDate.setHours(0, 0, 0, 0);
-      const endDate = new Date(date);
-      endDate.setHours(23, 59, 59, 999);
+    if (startDateParam && endDateParam) {
+      const start = new Date(startDateParam);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(endDateParam);
+      end.setHours(23, 59, 59, 999);
       where.date = {
-        gte: startDate,
-        lte: endDate,
+        gte: start,
+        lte: end,
+      };
+    } else if (date) {
+      const start = new Date(date);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(date);
+      end.setHours(23, 59, 59, 999);
+      where.date = {
+        gte: start,
+        lte: end,
       };
     }
 

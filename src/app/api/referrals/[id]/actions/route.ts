@@ -92,6 +92,13 @@ export async function POST(
       where,
       include: {
         targetDepartment: true,
+        supplementalInfos: {
+          include: {
+            requestUser: { select: { id: true, name: true } },
+            responseUser: { select: { id: true, name: true } },
+          },
+          orderBy: { requestedAt: "desc" },
+        },
       },
     });
 
@@ -116,8 +123,13 @@ export async function POST(
 
     const updateData: any = {
       status: targetStatus,
-      handledBy: userId,
     };
+
+    if (action !== "resubmit" && action !== "cancel") {
+      updateData.handledBy = userId;
+    } else if (referral.handledBy) {
+      updateData.handledBy = referral.handledBy;
+    }
 
     if (action === "reject" && reason) {
       updateData.rejectionReason = reason;
@@ -131,73 +143,127 @@ export async function POST(
       updateData.additionalInfoRequest = null;
     }
 
-    if (action === "schedule") {
-      const schedule = await prisma.schedule.findUnique({
-        where: { id: scheduleId },
-        include: { department: true },
-      });
-
-      if (!schedule) {
-        return errorResponse("排班不存在", 404);
+    const result = await prisma.$transaction(async (tx) => {
+      if (action === "requestInfo" && additionalInfo) {
+        await tx.referralSupplementalInfo.create({
+          data: {
+            referralId: params.id,
+            requestUserId: userId,
+            requestContent: additionalInfo,
+          },
+        });
       }
 
-      if (!schedule.isActive) {
-        return errorResponse("该排班已停用", 400);
-      }
-
-      if (schedule.currentPatients >= schedule.maxPatients) {
-        return errorResponse("该排班已约满", 400);
-      }
-
-      if (schedule.departmentId !== referral.targetDepartmentId) {
-        return errorResponse("排班不属于目标科室", 400);
-      }
-
-      if (userRole === "SPECIALIST_NURSE" && userSpecialty) {
-        if (schedule.department.specialty !== userSpecialty) {
-          return errorResponse("只能选择本专科的排班", 403);
+      if (action === "resubmit" && reason) {
+        const pendingInfo = referral.supplementalInfos?.find(
+          (info: any) => !info.respondedAt
+        );
+        if (pendingInfo) {
+          await tx.referralSupplementalInfo.update({
+            where: { id: pendingInfo.id },
+            data: {
+              responseUserId: userId,
+              responseContent: reason,
+              respondedAt: new Date(),
+            },
+          });
         }
       }
 
-      updateData.scheduleId = scheduleId;
-      if (appointmentTime) {
-        updateData.appointmentTime = new Date(appointmentTime);
+      if (action === "schedule") {
+        const schedule = await tx.schedule.findUnique({
+          where: { id: scheduleId },
+          include: { department: true },
+        });
+
+        if (!schedule) {
+          throw new Error("404:排班不存在");
+        }
+
+        if (!schedule.isActive) {
+          throw new Error("400:该排班已停用");
+        }
+
+        if (schedule.currentPatients >= schedule.maxPatients) {
+          throw new Error("400:该排班已约满");
+        }
+
+        if (schedule.departmentId !== referral.targetDepartmentId) {
+          throw new Error("400:排班不属于目标科室");
+        }
+
+        if (userRole === "SPECIALIST_NURSE" && userSpecialty) {
+          if (schedule.department.specialty !== userSpecialty) {
+            throw new Error("403:只能选择本专科的排班");
+          }
+        }
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const scheduleDate = new Date(schedule.date);
+        scheduleDate.setHours(0, 0, 0, 0);
+
+        if (scheduleDate < today) {
+          throw new Error("400:只能选择未来的排班");
+        }
+
+        updateData.scheduleId = scheduleId;
+        if (appointmentTime) {
+          updateData.appointmentTime = new Date(appointmentTime);
+        }
+
+        await tx.schedule.update({
+          where: { id: scheduleId },
+          data: { currentPatients: { increment: 1 } },
+        });
       }
 
-      await prisma.schedule.update({
-        where: { id: scheduleId },
-        data: { currentPatients: { increment: 1 } },
-      });
-    }
-
-    const updatedReferral = await prisma.referral.update({
-      where: { id: params.id },
-      data: updateData,
-      include: {
-        patient: true,
-        creator: { select: { id: true, name: true } },
-        targetDepartment: true,
-        schedule: true,
-        statusLogs: {
-          include: { user: { select: { id: true, name: true } } },
-          orderBy: { createdAt: "desc" },
+      const updatedReferral = await tx.referral.update({
+        where: { id: params.id },
+        data: updateData,
+        include: {
+          patient: true,
+          creator: { select: { id: true, name: true } },
+          handler: { select: { id: true, name: true } },
+          targetDepartment: true,
+          schedule: true,
+          statusLogs: {
+            include: { user: { select: { id: true, name: true } } },
+            orderBy: { createdAt: "desc" },
+          },
+          supplementalInfos: {
+            include: {
+              requestUser: { select: { id: true, name: true } },
+              responseUser: { select: { id: true, name: true } },
+            },
+            orderBy: { requestedAt: "desc" },
+          },
         },
-      },
+      });
+
+      await tx.referralStatusLog.create({
+        data: {
+          referralId: params.id,
+          userId,
+          fromStatus: referral.status,
+          toStatus: targetStatus,
+          reason: reason || additionalInfo || undefined,
+        },
+      });
+
+      return updatedReferral;
     });
 
-    await prisma.referralStatusLog.create({
-      data: {
-        referralId: params.id,
-        userId,
-        fromStatus: referral.status,
-        toStatus: targetStatus,
-        reason: reason || additionalInfo || undefined,
-      },
-    });
-
-    return successResponse(updatedReferral);
-  } catch (error) {
+    return successResponse(result);
+  } catch (error: any) {
     console.error("操作失败:", error);
+    if (error?.message) {
+      const match = error.message.match(/^(\d{3}):(.+)$/);
+      if (match) {
+        const status = parseInt(match[1]);
+        return errorResponse(match[2].trim(), status);
+      }
+    }
     return errorResponse("操作失败", 500);
   }
 }

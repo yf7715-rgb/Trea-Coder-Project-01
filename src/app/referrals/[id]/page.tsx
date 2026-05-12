@@ -75,6 +75,19 @@ interface StatusLog {
   user: StatusLogUser;
 }
 
+interface SupplementalInfo {
+  id: string;
+  referralId: string;
+  requestUserId: string;
+  responseUserId?: string | null;
+  requestContent: string;
+  responseContent?: string | null;
+  requestedAt: string;
+  respondedAt?: string | null;
+  requestUser: StatusLogUser;
+  responseUser?: StatusLogUser | null;
+}
+
 interface ReferralDetail {
   id: string;
   patientId: string;
@@ -103,6 +116,7 @@ interface ReferralDetail {
   targetDepartment?: Department | null;
   schedule?: Schedule | null;
   statusLogs: StatusLog[];
+  supplementalInfos: SupplementalInfo[];
 }
 
 interface ScheduleOption {
@@ -153,16 +167,29 @@ export default function ReferralDetailPage({
   const fetchSchedules = async () => {
     if (!referral?.targetDepartmentId) return;
 
-    const today = new Date().toISOString().split("T")[0];
+    const today = new Date();
+    const oneWeekLater = new Date();
+    oneWeekLater.setDate(today.getDate() + 7);
+
+    const startDate = today.toISOString().split("T")[0];
+    const endDate = oneWeekLater.toISOString().split("T")[0];
+
     const res = await fetch(
-      `/api/schedules?departmentId=${referral.targetDepartmentId}&date=${today}`
+      `/api/schedules?departmentId=${referral.targetDepartmentId}&startDate=${startDate}&endDate=${endDate}`
     );
     const data = await res.json();
     if (data.success) {
+      const now = new Date();
       setSchedules(
-        data.data.filter(
-          (s: ScheduleOption) => s.currentPatients < s.maxPatients
-        )
+        data.data.filter((s: ScheduleOption) => {
+          if (s.currentPatients >= s.maxPatients) return false;
+          const scheduleDate = new Date(s.date);
+          const scheduleEndTime = new Date(`${s.date.split("T")[0]}T${s.endTime}`);
+          if (scheduleDate.toDateString() === now.toDateString()) {
+            return scheduleEndTime > now;
+          }
+          return scheduleDate >= now;
+        })
       );
     }
   };
@@ -522,6 +549,54 @@ export default function ReferralDetailPage({
                 </div>
               </div>
             </div>
+
+            {referral.supplementalInfos && referral.supplementalInfos.length > 0 && (
+              <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                  <MessageSquare className="w-5 h-5 text-gray-400" />
+                  补充材料记录
+                </h2>
+                <div className="space-y-4">
+                  {referral.supplementalInfos.map((info) => (
+                    <div
+                      key={info.id}
+                      className="border border-gray-100 rounded-lg overflow-hidden"
+                    >
+                      <div className="p-3 bg-orange-50 border-b border-gray-100">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm font-medium text-orange-800">
+                            {info.requestUser.name} 请求补充材料
+                          </span>
+                          <span className="text-xs text-orange-600">
+                            {formatDateTime(info.requestedAt)}
+                          </span>
+                        </div>
+                        <p className="text-sm text-orange-700">
+                          {info.requestContent}
+                        </p>
+                      </div>
+                      {info.responseContent && (
+                        <div className="p-3 bg-green-50">
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="text-sm font-medium text-green-800">
+                              {info.responseUser?.name} 补充提交
+                            </span>
+                            {info.respondedAt && (
+                              <span className="text-xs text-green-600">
+                                {formatDateTime(info.respondedAt)}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm text-green-700">
+                            {info.responseContent}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">
