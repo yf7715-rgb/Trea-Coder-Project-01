@@ -51,7 +51,9 @@ const App = {
 
     router() {
         const hash = location.hash.slice(1) || '/dashboard';
-        const [path, ...params] = hash.split('/').filter(Boolean);
+        const hashParts = hash.split('?');
+        const cleanPath = hashParts[0];
+        const [path, ...params] = cleanPath.split('/').filter(Boolean);
         
         this.closeSidebar();
         
@@ -530,8 +532,14 @@ const App = {
                         <div class="quick-actions">
                             <button class="btn btn-secondary btn-sm" onclick="App.sendNotification('${id}', '${registration.passengerName}', '${registration.passengerPhone}')">发送短信通知</button>
                             <button class="btn btn-secondary btn-sm" data-navigate="/tasks/new?reg=${id}">创建查找任务</button>
-                            ${claims.length === 0 && ['found', 'claiming'].includes(registration.status) ? `
+                            ${['pending', 'searching', 'matching'].includes(registration.status) ? `
+                            <button class="btn btn-secondary btn-sm" onclick="App.showPickupModal('${id}', '${registration.passengerName}', '${registration.passengerPhone}')">确认领取</button>
+                            ` : ''}
+                            ${['pending', 'searching', 'matching', 'found', 'claiming'].includes(registration.status) && claims.length === 0 ? `
                             <button class="btn btn-secondary btn-sm" data-navigate="/claims/new?reg=${id}">申请赔付</button>
+                            ` : ''}
+                            ${registration.status === 'found' ? `
+                            <button class="btn btn-secondary btn-sm" onclick="App.closeRegistration('${id}')">关闭登记</button>
                             ` : ''}
                         </div>
                     </div>
@@ -1228,8 +1236,62 @@ const App = {
 
     async confirmMatch(id) {
         try {
+            const match = await this.fetch(`/matches/${id}`);
+            const registrationId = match.registrationId;
+            
+            const modalHtml = `
+                <div class="modal-overlay show" onclick="App.closeModal(event)">
+                    <div class="modal" onclick="event.stopPropagation()">
+                        <div class="modal-header">
+                            <h3>匹配确认 - 后续操作</h3>
+                            <button class="modal-close" onclick="App.closeModal()">×</button>
+                        </div>
+                        <div class="modal-body">
+                            <p style="margin-bottom: 20px; color: var(--color-text-secondary);">匹配已确认！请选择下一步操作：</p>
+                            <div style="display: flex; flex-direction: column; gap: 12px;">
+                                <button class="btn btn-primary" style="justify-content: center;" 
+                                    onclick="App.confirmPickupAndMatch('${id}', '${registrationId}')">
+                                    ✅ 领取确认 - 行李已找到，旅客可领取
+                                </button>
+                                <button class="btn btn-secondary" style="justify-content: center;" 
+                                    onclick="App.closeModal(); location.hash='/claims/new?reg=${registrationId}'">
+                                    💰 赔付跟进 - 行李确认丢失，进入赔付流程
+                                </button>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn btn-secondary" onclick="App.closeModal()">暂不处理</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
             await this.fetch(`/matches/${id}/status`, { method: 'PUT', body: { status: 'confirmed' } });
+            document.getElementById('modal-container').innerHTML = modalHtml;
             this.showToast('匹配已确认', 'success');
+        } catch (err) {
+            this.showToast('操作失败', 'error');
+        }
+    },
+    
+    async confirmPickupAndMatch(matchId, registrationId) {
+        try {
+            await this.fetch(`/registrations/${registrationId}/status`, { 
+                method: 'PUT', 
+                body: { status: 'found' } 
+            });
+            
+            await this.fetch('/notifications', { 
+                method: 'POST', 
+                body: {
+                    registrationId,
+                    type: 'pickup_ready',
+                    message: '您的行李已找到，请携带有效证件前往行李服务中心领取。'
+                }
+            });
+            
+            this.closeModal();
+            this.showToast('领取已确认，通知已发送', 'success');
             this.router();
         } catch (err) {
             this.showToast('操作失败', 'error');
@@ -1684,6 +1746,102 @@ const App = {
             await this.fetch(`/registrations/${registrationId}/status`, { method: 'PUT', body: { status: newStatus } });
             this.showToast('状态已更新', 'success');
             this.closeModal();
+            this.router();
+        } catch (err) {
+            this.showToast('操作失败', 'error');
+        }
+    },
+
+    showPickupModal(registrationId, passengerName, passengerPhone) {
+        const modalHtml = `
+            <div class="modal-overlay show" onclick="App.closeModal(event)">
+                <div class="modal" onclick="event.stopPropagation()">
+                    <div class="modal-header">
+                        <h3>领取确认</h3>
+                        <button class="modal-close" onclick="App.closeModal()">×</button>
+                    </div>
+                    <div class="modal-body">
+                        <p style="margin-bottom: 16px; color: var(--color-text-secondary);">确认行李已找到，旅客可以领取？</p>
+                        <div style="padding: 16px; background: var(--color-bg-alt); border-radius: var(--radius-md); margin-bottom: 16px;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                                <span style="color: var(--color-text-secondary);">旅客</span>
+                                <span style="font-weight: 500;">${passengerName}</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between;">
+                                <span style="color: var(--color-text-secondary);">电话</span>
+                                <span style="font-weight: 500;">${passengerPhone}</span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">领取地点</label>
+                            <input type="text" class="form-input" id="pickup-location" placeholder="例如：T2航站楼行李服务中心">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="App.closeModal()">取消</button>
+                        <button class="btn btn-primary" onclick="App.confirmPickup('${registrationId}', '${passengerName}')">确认领取</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.getElementById('modal-container').innerHTML = modalHtml;
+    },
+
+    async confirmPickup(registrationId, passengerName) {
+        const location = document.getElementById('pickup-location').value || '行李服务中心';
+        try {
+            await this.fetch(`/registrations/${registrationId}/status`, { 
+                method: 'PUT', 
+                body: { status: 'found' } 
+            });
+            
+            await this.fetch('/notifications', { 
+                method: 'POST', 
+                body: {
+                    registrationId,
+                    recipient: passengerName,
+                    type: 'pickup_ready',
+                    message: `您好${passengerName}，您的行李已找到，请携带有效证件前往${location}领取。`
+                }
+            });
+            
+            this.closeModal();
+            this.showToast('领取已确认，通知已发送', 'success');
+            this.router();
+        } catch (err) {
+            this.showToast('操作失败', 'error');
+        }
+    },
+
+    async closeRegistration(registrationId) {
+        const modalHtml = `
+            <div class="modal-overlay show" onclick="App.closeModal(event)">
+                <div class="modal" onclick="event.stopPropagation()">
+                    <div class="modal-header">
+                        <h3>关闭登记</h3>
+                        <button class="modal-close" onclick="App.closeModal()">×</button>
+                    </div>
+                    <div class="modal-body">
+                        <p style="color: var(--color-text-secondary);">确认关闭此登记？关闭后将无法再进行操作。</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" onclick="App.closeModal()">取消</button>
+                        <button class="btn btn-danger" onclick="App.confirmCloseRegistration('${registrationId}')">确认关闭</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.getElementById('modal-container').innerHTML = modalHtml;
+    },
+
+    async confirmCloseRegistration(registrationId) {
+        try {
+            await this.fetch(`/registrations/${registrationId}/status`, { 
+                method: 'PUT', 
+                body: { status: 'closed' } 
+            });
+            this.closeModal();
+            this.showToast('登记已关闭', 'success');
             this.router();
         } catch (err) {
             this.showToast('操作失败', 'error');

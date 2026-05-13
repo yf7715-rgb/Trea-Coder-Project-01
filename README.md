@@ -55,11 +55,11 @@ npm install
 npm start
 ```
 
-服务运行于：http://localhost:3000
+服务运行于：http://localhost:3001
 
 ### 访问系统
 
-打开浏览器访问 http://localhost:3000 即可使用系统。
+打开浏览器访问 http://localhost:3001 即可使用系统。
 
 ## 项目结构
 

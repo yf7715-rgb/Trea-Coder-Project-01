@@ -81,6 +81,17 @@
   ],
   "tasks": [
     {
+      "id": "task-b3b56d84",
+      "title": "测试任务",
+      "type": "search",
+      "registrationId": "reg-002",
+      "assignee": "测试员",
+      "priority": "medium",
+      "status": "pending",
+      "createdAt": "2026-05-13T02:37:57.322Z",
+      "updatedAt": "2026-05-13T02:37:57.322Z"
+    },
+    {
       "id": "task-001",
       "registrationId": "reg-001",
       "type": "search",
@@ -146,6 +157,16 @@
     }
   ],
   "claims": [
+    {
+      "id": "claim-8e18d3f3",
+      "claimantName": "王五",
+      "amount": 12000,
+      "registrationId": "reg-003",
+      "paymentMethod": "银行转账",
+      "status": "pending",
+      "createdAt": "2026-05-13T02:38:10.529Z",
+      "updatedAt": "2026-05-13T02:38:10.529Z"
+    },
     {
       "id": "claim-001",
       "registrationId": "reg-002",
