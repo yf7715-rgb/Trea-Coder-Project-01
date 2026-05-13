@@ -45,12 +45,12 @@
       "contents": "衣物、洗漱用品",
       "estimatedValue": 3500,
       "registrationDate": "2026-05-11T09:45:00Z",
-      "status": "found",
+      "status": "claiming",
       "location": "首都机场T3",
       "notes": "",
       "handler": "王查询员",
       "createdAt": "2026-05-13T02:14:44.912Z",
-      "updatedAt": "2026-05-13T02:14:44.912Z"
+      "updatedAt": "2026-05-13T02:20:30.069Z"
     },
     {
       "id": "reg-003",
@@ -163,6 +163,17 @@
     }
   ],
   "notifications": [
+    {
+      "id": "notif-c6328b63",
+      "registrationId": "reg-002",
+      "recipient": "李四",
+      "recipientPhone": "13900139002",
+      "message": "您好李四，您的行李已有初步线索，我们正在核实，请保持电话畅通。",
+      "type": "sms",
+      "status": "sent",
+      "sentAt": "2026-05-13T02:20:36.804Z",
+      "createdAt": "2026-05-13T02:20:36.804Z"
+    },
     {
       "id": "notif-001",
       "registrationId": "reg-002",
