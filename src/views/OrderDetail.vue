@@ -9,8 +9,8 @@ import {
   signOffReviewService, 
   rejectionReasonService, 
   qualityControlService,
-  userService,
-  dataService
+  temperatureAlarmService,
+  userService
 } from '@/services'
 import { useAppStore } from '@/stores/app'
 import { 
@@ -33,7 +33,8 @@ import {
   getQCStatusLabel, 
   getQCStatusBadgeClass, 
   getQCDecisionLabel, 
-  formatAddress 
+  formatAddress,
+  getAlarmTypeLabel
 } from '@/utils'
 import type { 
   DeliveryOrder, 
@@ -60,6 +61,7 @@ const routes = ref<RouteStatus[]>([])
 const signOffs = ref<SignOffReview[]>([])
 const rejections = ref<RejectionReason[]>([])
 const qualityControls = ref<QualityControl[]>([])
+const alarms = ref<TemperatureAlarm[]>([])
 const loading = ref(true)
 const activeTab = ref('basic')
 const currentUser = ref<User | null>(null)
@@ -67,9 +69,11 @@ const currentUser = ref<User | null>(null)
 const showDeliveredModal = ref(false)
 const showSignOffModal = ref(false)
 const showRejectionModal = ref(false)
-const showQCModal = ref(false)
 const showInvestigateModal = ref(false)
 const showDecisionModal = ref(false)
+const showAlarmDetail = ref(false)
+const selectedAlarm = ref<TemperatureAlarm | null>(null)
+const resolveForm = ref({ resolution: '' })
 
 const signOffForm = ref({
   temperatureExceptions: false,
@@ -92,7 +96,7 @@ const decisionForm = ref({
   decisionComments: ''
 })
 
-const pendingSignOff = ref<SignOffReview | null>(null)
+const validationErrors = ref<Record<string, string>>({})
 
 const tabs = [
   { key: 'basic', label: '基本信息' },
@@ -107,16 +111,24 @@ const hasPendingSignOff = computed(() => {
   return signOffs.value.some(s => s.status === 'pending')
 })
 
-const hasPendingRejection = computed(() => {
-  return rejections.value.some(r => r.status === 'pending')
-})
-
-const hasPendingQC = computed(() => {
-  return qualityControls.value.some(q => q.status === 'pending')
+const pendingSignOffItem = computed(() => {
+  return signOffs.value.find(s => s.status === 'pending') || null
 })
 
 const canShowSignOffButton = computed(() => {
-  return order.value?.status === 'delivered' && !hasPendingSignOff.value && signOffs.value.length === 0
+  return order.value?.status === 'delivered' && hasPendingSignOff.value
+})
+
+const pendingQCItem = computed(() => {
+  return qualityControls.value.find(q => q.status === 'pending' || q.status === 'under_review') || null
+})
+
+const activeAlarms = computed(() => {
+  return alarms.value.filter(a => a.status === 'active' || a.status === 'acknowledged')
+})
+
+const resolvedAlarms = computed(() => {
+  return alarms.value.filter(a => a.status === 'resolved')
 })
 
 const loadData = async () => {
@@ -125,14 +137,15 @@ const loadData = async () => {
     const usersRes = await userService.list()
     currentUser.value = usersRes.data[0]
     
-    const [orderRes, batchesRes, tempRes, routeRes, signRes, rejectRes, qcRes] = await Promise.all([
+    const [orderRes, batchesRes, tempRes, routeRes, signRes, rejectRes, qcRes, alarmRes] = await Promise.all([
       deliveryOrderService.get(orderId.value),
       drugBatchService.list({ orderId: orderId.value }),
       temperatureNodeService.list({ orderId: orderId.value }),
       routeStatusService.list({ orderId: orderId.value }),
       signOffReviewService.list({ orderId: orderId.value }),
       rejectionReasonService.list({ orderId: orderId.value }),
-      qualityControlService.list({ orderId: orderId.value })
+      qualityControlService.list({ orderId: orderId.value }),
+      temperatureAlarmService.list({ orderId: orderId.value })
     ])
     
     order.value = orderRes.data
@@ -142,6 +155,7 @@ const loadData = async () => {
     signOffs.value = signRes.data.items
     rejections.value = rejectRes.data.items
     qualityControls.value = qcRes.data.items
+    alarms.value = alarmRes.data.items
   } catch (error) {
     appStore.showNotification('error', '加载数据失败')
   } finally {
@@ -151,6 +165,46 @@ const loadData = async () => {
 
 const goBack = () => {
   router.push('/orders')
+}
+
+const clearValidation = () => {
+  validationErrors.value = {}
+}
+
+const validateRejectionForm = (): boolean => {
+  clearValidation()
+  let valid = true
+  
+  if (!rejectionForm.value.description.trim()) {
+    validationErrors.value.rejectionDescription = '请输入拒收原因描述'
+    valid = false
+  }
+  
+  return valid
+}
+
+const validateInvestigationForm = (): boolean => {
+  clearValidation()
+  let valid = true
+  
+  if (!qcForm.value.investigationFindings.trim()) {
+    validationErrors.value.investigationFindings = '请输入调查发现'
+    valid = false
+  }
+  
+  return valid
+}
+
+const validateDecisionForm = (): boolean => {
+  clearValidation()
+  let valid = true
+  
+  if (!decisionForm.value.decisionComments.trim()) {
+    validationErrors.value.decisionComments = '请输入决策说明'
+    valid = false
+  }
+  
+  return valid
 }
 
 const openDeliveredModal = () => {
@@ -193,13 +247,23 @@ const markAsDelivered = async () => {
 }
 
 const openSignOffModal = () => {
-  showSignOffModal.value = true
-  signOffForm.value = {
-    temperatureExceptions: false,
-    packagingIntact: true,
-    documentationComplete: true,
-    comments: ''
+  clearValidation()
+  if (pendingSignOffItem.value) {
+    signOffForm.value = {
+      temperatureExceptions: pendingSignOffItem.value.temperatureExceptions ?? false,
+      packagingIntact: pendingSignOffItem.value.packagingIntact ?? true,
+      documentationComplete: pendingSignOffItem.value.documentationComplete ?? true,
+      comments: pendingSignOffItem.value.comments || ''
+    }
+  } else {
+    signOffForm.value = {
+      temperatureExceptions: false,
+      packagingIntact: true,
+      documentationComplete: true,
+      comments: ''
+    }
   }
+  showSignOffModal.value = true
 }
 
 const closeSignOffModal = () => {
@@ -207,11 +271,16 @@ const closeSignOffModal = () => {
 }
 
 const approveSignOff = async () => {
-  const pendingReview = signOffs.value.find(s => s.status === 'pending')
-  if (!pendingReview || !order.value || !currentUser.value) return
+  if (!pendingSignOffItem.value || !order.value || !currentUser.value) return
   
   try {
-    await signOffReviewService.approve(pendingReview.id, signOffForm.value.comments)
+    await signOffReviewService.update(pendingSignOffItem.value.id, {
+      temperatureExceptions: signOffForm.value.temperatureExceptions,
+      packagingIntact: signOffForm.value.packagingIntact,
+      documentationComplete: signOffForm.value.documentationComplete
+    })
+    
+    await signOffReviewService.approve(pendingSignOffItem.value.id, signOffForm.value.comments)
     
     await deliveryOrderService.updateStatus(order.value.id, 'completed')
     
@@ -234,27 +303,37 @@ const approveSignOff = async () => {
 }
 
 const rejectSignOff = async () => {
-  pendingSignOff.value = signOffs.value.find(s => s.status === 'pending') || null
-  if (!pendingSignOff.value) return
+  if (!pendingSignOffItem.value || !order.value || !currentUser.value) return
   
-  closeSignOffModal()
-  showRejectionModal.value = true
-  rejectionForm.value = {
-    type: 'temperature_issue',
-    description: ''
+  try {
+    await signOffReviewService.update(pendingSignOffItem.value.id, {
+      temperatureExceptions: signOffForm.value.temperatureExceptions,
+      packagingIntact: signOffForm.value.packagingIntact,
+      documentationComplete: signOffForm.value.documentationComplete
+    })
+    
+    clearValidation()
+    rejectionForm.value = {
+      type: 'temperature_issue',
+      description: signOffForm.value.comments || ''
+    }
+    closeSignOffModal()
+    showRejectionModal.value = true
+  } catch (error) {
+    appStore.showNotification('error', '操作失败')
   }
 }
 
 const closeRejectionModal = () => {
   showRejectionModal.value = false
-  pendingSignOff.value = null
 }
 
 const submitRejection = async () => {
-  if (!pendingSignOff.value || !order.value || !currentUser.value) return
+  if (!validateRejectionForm()) return
+  if (!pendingSignOffItem.value || !order.value || !currentUser.value) return
   
   try {
-    await signOffReviewService.reject(pendingSignOff.value.id, rejectionForm.value.description)
+    await signOffReviewService.reject(pendingSignOffItem.value.id, rejectionForm.value.description)
     
     await deliveryOrderService.updateStatus(order.value.id, 'rejected')
     
@@ -292,10 +371,11 @@ const submitRejection = async () => {
 }
 
 const openInvestigateModal = (qc: QualityControl) => {
-  showInvestigateModal.value = true
+  clearValidation()
   qcForm.value = {
     investigationFindings: qc.investigationFindings || ''
   }
+  showInvestigateModal.value = true
 }
 
 const closeInvestigateModal = () => {
@@ -303,12 +383,12 @@ const closeInvestigateModal = () => {
 }
 
 const submitInvestigation = async () => {
-  const pending = qualityControls.value.find(q => q.status === 'pending' || q.status === 'under_review')
-  if (!pending || !currentUser.value) return
+  if (!validateInvestigationForm()) return
+  if (!pendingQCItem.value || !currentUser.value) return
   
   try {
     await qualityControlService.investigate(
-      pending.id,
+      pendingQCItem.value.id,
       currentUser.value.id,
       currentUser.value.name,
       qcForm.value.investigationFindings
@@ -322,12 +402,13 @@ const submitInvestigation = async () => {
   }
 }
 
-const openDecisionModal = () => {
-  showDecisionModal.value = true
+const openDecisionModal = (qc: QualityControl) => {
+  clearValidation()
   decisionForm.value = {
-    decision: 'return_to_warehouse',
-    decisionComments: ''
+    decision: qc.decision || 'return_to_warehouse',
+    decisionComments: qc.decisionComments || ''
   }
+  showDecisionModal.value = true
 }
 
 const closeDecisionModal = () => {
@@ -335,12 +416,12 @@ const closeDecisionModal = () => {
 }
 
 const submitDecision = async () => {
-  const underReview = qualityControls.value.find(q => q.status === 'under_review')
-  if (!underReview || !currentUser.value || !order.value) return
+  if (!validateDecisionForm()) return
+  if (!pendingQCItem.value || !currentUser.value || !order.value) return
   
   try {
     await qualityControlService.makeDecision(
-      underReview.id,
+      pendingQCItem.value.id,
       decisionForm.value.decision,
       decisionForm.value.decisionComments
     )
@@ -355,9 +436,17 @@ const submitDecision = async () => {
       )
     }
     
-    await deliveryOrderService.updateStatus(order.value.id, 'completed')
+    await routeStatusService.create({
+      orderId: order.value.id,
+      status: 'delivered',
+      location: order.value.pharmacyName,
+      timestamp: new Date().toISOString(),
+      description: `质控处理完成：${getQCDecisionLabel(decisionForm.value.decision)}`,
+      operatorId: currentUser.value.id,
+      operatorName: currentUser.value.name
+    })
     
-    appStore.showNotification('success', '质控处理决策已提交')
+    appStore.showNotification('success', '质控处理决策已提交，拒收流程完成')
     closeDecisionModal()
     await loadData()
   } catch (error) {
@@ -365,9 +454,57 @@ const submitDecision = async () => {
   }
 }
 
-const handlePendingSignOff = (signOff: SignOffReview) => {
-  pendingSignOff.value = signOff
-  openSignOffModal()
+const openAlarmDetailModal = (alarm: TemperatureAlarm) => {
+  clearValidation()
+  selectedAlarm.value = alarm
+  resolveForm.value = { resolution: alarm.resolution || '' }
+  showAlarmDetail.value = true
+}
+
+const closeAlarmDetailModal = () => {
+  showAlarmDetail.value = false
+  selectedAlarm.value = null
+}
+
+const acknowledgeAlarm = async () => {
+  if (!selectedAlarm.value || !currentUser.value) return
+  
+  try {
+    await temperatureAlarmService.acknowledge(
+      selectedAlarm.value.id,
+      currentUser.value.id,
+      currentUser.value.name
+    )
+    appStore.showNotification('success', '告警已确认')
+    closeAlarmDetailModal()
+    await loadData()
+  } catch (error) {
+    appStore.showNotification('error', '操作失败')
+  }
+}
+
+const resolveAlarm = async () => {
+  if (!selectedAlarm.value || !currentUser.value) return
+  
+  if (!resolveForm.value.resolution.trim()) {
+    validationErrors.value.resolution = '请输入处置描述'
+    return
+  }
+  
+  try {
+    await temperatureAlarmService.resolve(
+      selectedAlarm.value.id,
+      currentUser.value.id,
+      currentUser.value.name,
+      resolveForm.value.resolution
+    )
+    
+    appStore.showNotification('success', '告警已处理完成')
+    closeAlarmDetailModal()
+    await loadData()
+  } catch (error) {
+    appStore.showNotification('error', '操作失败')
+  }
 }
 
 onMounted(() => {
@@ -411,7 +548,7 @@ onMounted(() => {
             class="btn btn-primary"
             @click="openSignOffModal"
           >
-            开始签收复核
+            处理签收复核
           </button>
         </div>
       </div>
@@ -426,6 +563,12 @@ onMounted(() => {
             @click="activeTab = tab.key"
           >
             {{ tab.label }}
+            <span 
+              v-if="tab.key === 'alarms' && activeAlarms.length > 0" 
+              class="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-red-100 text-red-600"
+            >
+              {{ activeAlarms.length }}
+            </span>
           </button>
         </div>
       </div>
@@ -628,42 +771,103 @@ onMounted(() => {
       </div>
       
       <div v-if="activeTab === 'alarms'">
-        <div class="card">
-          <div class="card-header">
-            <h3 class="text-lg font-semibold">超温告警</h3>
+        <div class="space-y-6">
+          <div v-if="activeAlarms.length > 0" class="card">
+            <div class="card-header">
+              <h3 class="text-lg font-semibold text-red-600">待处理告警 ({{ activeAlarms.length }})</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="table min-w-full">
+                <thead>
+                  <tr>
+                    <th>告警类型</th>
+                    <th>严重程度</th>
+                    <th>告警温度</th>
+                    <th>阈值</th>
+                    <th>开始时间</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="alarm in activeAlarms" :key="alarm.id">
+                    <td>{{ getAlarmTypeLabel(alarm.type) }}</td>
+                    <td>
+                      <span class="badge" :class="getAlarmSeverityBadgeClass(alarm.severity)">
+                        {{ getAlarmSeverityLabel(alarm.severity) }}
+                      </span>
+                    </td>
+                    <td class="text-red-600 font-semibold">{{ alarm.temperature }} ℃</td>
+                    <td>{{ alarm.threshold }} ℃</td>
+                    <td>{{ formatDateTime(alarm.startTime) }}</td>
+                    <td>
+                      <span class="badge" :class="getAlarmStatusBadgeClass(alarm.status)">
+                        {{ getAlarmStatusLabel(alarm.status) }}
+                      </span>
+                    </td>
+                    <td>
+                      <button class="btn btn-primary btn-sm" @click="openAlarmDetailModal(alarm)">
+                        查看详情
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-          <div v-if="temperatures.filter(t => t.status !== 'normal').length === 0" class="empty-state">
-            <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M20 6 9 17l-5-5" />
-            </svg>
-            <div class="empty-state-title">一切正常</div>
-            <div class="empty-state-description">该配送单暂无温度异常</div>
+          
+          <div v-if="resolvedAlarms.length > 0" class="card">
+            <div class="card-header">
+              <h3 class="text-lg font-semibold">已处理告警 ({{ resolvedAlarms.length }})</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="table min-w-full">
+                <thead>
+                  <tr>
+                    <th>告警类型</th>
+                    <th>严重程度</th>
+                    <th>告警温度</th>
+                    <th>开始时间</th>
+                    <th>处理人</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="alarm in resolvedAlarms" :key="alarm.id">
+                    <td>{{ getAlarmTypeLabel(alarm.type) }}</td>
+                    <td>
+                      <span class="badge" :class="getAlarmSeverityBadgeClass(alarm.severity)">
+                        {{ getAlarmSeverityLabel(alarm.severity) }}
+                      </span>
+                    </td>
+                    <td>{{ alarm.temperature }} ℃</td>
+                    <td>{{ formatDateTime(alarm.startTime) }}</td>
+                    <td>{{ alarm.resolvedUserName || '-' }}</td>
+                    <td>
+                      <span class="badge" :class="getAlarmStatusBadgeClass(alarm.status)">
+                        {{ getAlarmStatusLabel(alarm.status) }}
+                      </span>
+                    </td>
+                    <td>
+                      <button class="btn btn-secondary btn-sm" @click="openAlarmDetailModal(alarm)">
+                        查看详情
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-          <div v-else class="overflow-x-auto">
-            <table class="table min-w-full">
-              <thead>
-                <tr>
-                  <th>时间</th>
-                  <th>温度</th>
-                  <th>状态</th>
-                  <th>传感器</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="temp in temperatures.filter(t => t.status !== 'normal')" :key="temp.id">
-                  <td>{{ formatDateTime(temp.timestamp) }}</td>
-                  <td class="text-red-600 font-semibold">
-                    {{ temp.temperature }} ℃
-                  </td>
-                  <td>
-                    <span class="badge" :class="getTemperatureStatusClass(temp.status)">
-                      {{ getTemperatureStatusLabel(temp.status) }}
-                    </span>
-                  </td>
-                  <td>{{ temp.sensorId || '-' }}</td>
-                </tr>
-              </tbody>
-            </table>
+          
+          <div v-if="alarms.length === 0" class="card">
+            <div class="empty-state">
+              <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+              <div class="empty-state-title">一切正常</div>
+              <div class="empty-state-description">该配送单暂无温度告警记录</div>
+            </div>
           </div>
         </div>
       </div>
@@ -681,10 +885,13 @@ onMounted(() => {
               <div class="empty-state-title">暂无签收记录</div>
               <div class="empty-state-description">
                 <template v-if="order.status === 'delivered'">
-                  点击右上角按钮开始签收复核
+                  点击右上角按钮处理签收复核
+                </template>
+                <template v-else-if="order.status === 'in_transit'">
+                  等待货物送达后进行签收复核
                 </template>
                 <template v-else>
-                  等待货物送达后进行签收复核
+                  该配送单无需签收
                 </template>
               </div>
             </div>
@@ -698,6 +905,9 @@ onMounted(() => {
                 </div>
                 <div class="text-sm text-gray-600 mb-2">
                   复核人: <span class="font-medium">{{ sign.reviewerName }}</span>
+                  <span v-if="sign.reviewTime" class="ml-2">
+                    复核时间: {{ formatDateTime(sign.reviewTime) }}
+                  </span>
                 </div>
                 <div class="flex flex-wrap gap-4 text-sm mb-2">
                   <span :class="sign.temperatureExceptions ? 'text-red-600' : 'text-green-600'">
@@ -714,7 +924,7 @@ onMounted(() => {
                   备注: {{ sign.comments }}
                 </p>
                 <div v-if="sign.status === 'pending'" class="mt-3">
-                  <button class="btn btn-primary btn-sm mr-2" @click="handlePendingSignOff(sign)">
+                  <button class="btn btn-primary btn-sm" @click="openSignOffModal">
                     处理签收
                   </button>
                 </div>
@@ -791,7 +1001,7 @@ onMounted(() => {
                     <button 
                       v-if="qc.status === 'under_review'" 
                       class="btn btn-primary btn-sm"
-                      @click="openDecisionModal"
+                      @click="openDecisionModal(qc)"
                     >
                       提交决策
                     </button>
@@ -825,26 +1035,29 @@ onMounted(() => {
           <h3 class="text-lg font-semibold">签收复核</h3>
         </div>
         <div class="modal-body space-y-4">
-          <div class="space-y-3">
-            <label class="flex items-center gap-3">
-              <input type="checkbox" v-model="signOffForm.temperatureExceptions" class="w-4 h-4" />
-              <span>存在温度异常</span>
-            </label>
-            <label class="flex items-center gap-3">
-              <input type="checkbox" v-model="signOffForm.packagingIntact" class="w-4 h-4" />
-              <span>包装完好</span>
-            </label>
-            <label class="flex items-center gap-3">
-              <input type="checkbox" v-model="signOffForm.documentationComplete" class="w-4 h-4" />
-              <span>单据齐全</span>
-            </label>
+          <div class="p-3 bg-gray-50 rounded-lg">
+            <h4 class="text-sm font-medium text-gray-700 mb-2">请逐项核对以下内容：</h4>
+            <div class="space-y-3">
+              <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" v-model="signOffForm.temperatureExceptions" class="w-4 h-4" />
+                <span>存在温度异常</span>
+              </label>
+              <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" v-model="signOffForm.packagingIntact" class="w-4 h-4" />
+                <span>包装完好</span>
+              </label>
+              <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" v-model="signOffForm.documentationComplete" class="w-4 h-4" />
+                <span>单据齐全</span>
+              </label>
+            </div>
           </div>
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">备注</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">复核备注</label>
             <textarea 
               v-model="signOffForm.comments" 
               class="form-input h-24" 
-              placeholder="请输入签收复核备注..."
+              placeholder="请输入复核备注（可选）..."
             ></textarea>
           </div>
         </div>
@@ -863,7 +1076,7 @@ onMounted(() => {
         </div>
         <div class="modal-body space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">拒收类型</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">拒收类型 <span class="text-red-500">*</span></label>
             <select v-model="rejectionForm.type" class="form-input">
               <option value="temperature_issue">温度问题</option>
               <option value="packaging_damage">包装破损</option>
@@ -875,13 +1088,18 @@ onMounted(() => {
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">详细描述</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">详细描述 <span class="text-red-500">*</span></label>
             <textarea 
               v-model="rejectionForm.description" 
               class="form-input h-32" 
               placeholder="请详细描述拒收原因..."
-              required
             ></textarea>
+            <p v-if="validationErrors.rejectionDescription" class="text-red-500 text-sm mt-1">
+              {{ validationErrors.rejectionDescription }}
+            </p>
+          </div>
+          <div class="p-3 bg-yellow-50 rounded-lg text-sm text-yellow-700">
+            提示：拒收后将自动创建质控处理任务，需要质控负责人进行调查和决策。
           </div>
         </div>
         <div class="modal-footer">
@@ -896,15 +1114,17 @@ onMounted(() => {
         <div class="modal-header">
           <h3 class="text-lg font-semibold">质控调查</h3>
         </div>
-        <div class="modal-body">
+        <div class="modal-body space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">调查发现</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">调查发现 <span class="text-red-500">*</span></label>
             <textarea 
               v-model="qcForm.investigationFindings" 
               class="form-input h-40" 
               placeholder="请记录调查发现和评估结果..."
-              required
             ></textarea>
+            <p v-if="validationErrors.investigationFindings" class="text-red-500 text-sm mt-1">
+              {{ validationErrors.investigationFindings }}
+            </p>
           </div>
         </div>
         <div class="modal-footer">
@@ -921,7 +1141,7 @@ onMounted(() => {
         </div>
         <div class="modal-body space-y-4">
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">处置决策</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">处置决策 <span class="text-red-500">*</span></label>
             <select v-model="decisionForm.decision" class="form-input">
               <option value="return_to_warehouse">退回仓库</option>
               <option value="destroy">销毁处理</option>
@@ -931,18 +1151,113 @@ onMounted(() => {
             </select>
           </div>
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">决策说明</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">决策说明 <span class="text-red-500">*</span></label>
             <textarea 
               v-model="decisionForm.decisionComments" 
               class="form-input h-32" 
               placeholder="请输入决策说明..."
-              required
             ></textarea>
+            <p v-if="validationErrors.decisionComments" class="text-red-500 text-sm mt-1">
+              {{ validationErrors.decisionComments }}
+            </p>
           </div>
         </div>
         <div class="modal-footer">
           <button class="btn btn-secondary" @click="closeDecisionModal">取消</button>
           <button class="btn btn-primary" @click="submitDecision">提交决策</button>
+        </div>
+      </div>
+    </div>
+    
+    <div v-if="showAlarmDetail && selectedAlarm" class="modal-overlay" @click.self="closeAlarmDetailModal">
+      <div class="modal max-w-2xl">
+        <div class="modal-header">
+          <h3 class="text-lg font-semibold">告警详情</h3>
+        </div>
+        <div class="modal-body space-y-4">
+          <div class="grid grid-cols-2 gap-4">
+            <div class="flex justify-between">
+              <span class="text-gray-500">告警类型</span>
+              <span class="font-medium">{{ getAlarmTypeLabel(selectedAlarm.type) }}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-500">严重程度</span>
+              <span class="badge" :class="getAlarmSeverityBadgeClass(selectedAlarm.severity)">
+                {{ getAlarmSeverityLabel(selectedAlarm.severity) }}
+              </span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-500">告警温度</span>
+              <span class="font-medium text-red-600">{{ selectedAlarm.temperature }} ℃</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-500">阈值</span>
+              <span class="font-medium">{{ selectedAlarm.threshold }} ℃</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-500">开始时间</span>
+              <span class="font-medium">{{ formatDateTime(selectedAlarm.startTime) }}</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-500">状态</span>
+              <span class="badge" :class="getAlarmStatusBadgeClass(selectedAlarm.status)">
+                {{ getAlarmStatusLabel(selectedAlarm.status) }}
+              </span>
+            </div>
+          </div>
+          
+          <div v-if="selectedAlarm.description" class="p-3 bg-gray-50 rounded-lg">
+            <div class="text-sm text-gray-500 mb-1">告警描述</div>
+            <p class="text-gray-700">{{ selectedAlarm.description }}</p>
+          </div>
+          
+          <div v-if="selectedAlarm.acknowledgeTime" class="p-3 bg-blue-50 rounded-lg">
+            <div class="text-sm text-blue-600 mb-1">已确认</div>
+            <p class="text-sm text-gray-700">
+              确认人: {{ selectedAlarm.acknowledgeUserName || '-' }} 
+              ({{ formatDateTime(selectedAlarm.acknowledgeTime) }})
+            </p>
+          </div>
+          
+          <div v-if="selectedAlarm.status === 'resolved'" class="p-3 bg-green-50 rounded-lg">
+            <div class="text-sm text-green-600 mb-1">已处理</div>
+            <p class="text-sm text-gray-700">
+              处理人: {{ selectedAlarm.resolvedUserName || '-' }} 
+              <span v-if="selectedAlarm.resolvedTime">({{ formatDateTime(selectedAlarm.resolvedTime) }}</span>
+            </p>
+            <p v-if="selectedAlarm.resolution" class="text-sm text-gray-700 mt-1">
+              处置措施: {{ selectedAlarm.resolution }}
+            </p>
+          </div>
+          
+          <div v-if="selectedAlarm.status === 'active' || selectedAlarm.status === 'acknowledged'">
+            <label class="block text-sm font-medium text-gray-700 mb-1">处置描述</label>
+            <textarea 
+              v-model="resolveForm.resolution" 
+              class="form-input h-20" 
+              placeholder="请输入处置措施（用于处理告警）..."
+            ></textarea>
+            <p v-if="validationErrors.resolution" class="text-red-500 text-sm mt-1">
+              {{ validationErrors.resolution }}
+            </p>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" @click="closeAlarmDetailModal">关闭</button>
+          <button 
+            v-if="selectedAlarm.status === 'active'" 
+            class="btn btn-primary"
+            @click="acknowledgeAlarm"
+          >
+            确认告警
+          </button>
+          <button 
+            v-if="selectedAlarm.status === 'active' || selectedAlarm.status === 'acknowledged'" 
+            class="btn btn-success"
+            @click="resolveAlarm"
+          >
+            标记已处理
+          </button>
         </div>
       </div>
     </div>
@@ -960,33 +1275,46 @@ onMounted(() => {
 .justify-between { justify-content: space-between; }
 .text-right { text-align: right; }
 .max-w-xs { max-width: 20rem; }
+.max-w-2xl { max-width: 42rem; }
 .space-y-4 > * + * { margin-top: 1rem; }
 .space-y-3 > * + * { margin-top: 0.75rem; }
 .mt-1 { margin-top: 0.25rem; }
 .mt-2 { margin-top: 0.5rem; }
 .mt-3 { margin-top: 0.75rem; }
+.mr-1 { margin-right: 0.25rem; }
 .mr-2 { margin-right: 0.5rem; }
+.ml-1 { margin-left: 0.25rem; }
 .ml-2 { margin-left: 0.5rem; }
 .mb-1 { margin-bottom: 0.25rem; }
 .mb-2 { margin-bottom: 0.5rem; }
 .grid { display: grid; }
 .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+.grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .text-lg { font-size: 1.125rem; }
 .font-semibold { font-weight: 600; }
 .font-medium { font-weight: 500; }
 .text-sm { font-size: 0.875rem; }
+.text-xs { font-size: 0.75rem; }
 .text-gray-500 { color: var(--color-text-muted); }
 .text-gray-600 { color: var(--color-text-secondary); }
 .text-gray-700 { color: var(--color-text-primary); }
 .text-teal-600 { color: var(--color-primary); }
+.text-red-500 { color: var(--color-danger); }
 .text-red-600 { color: var(--color-danger); }
 .text-green-600 { color: var(--color-success); }
+.text-yellow-600 { color: var(--color-warning); }
+.text-yellow-700 { color: #b45309; }
+.text-blue-600 { color: var(--color-info); }
 .hover\:text-gray-700:hover { color: var(--color-text-primary); }
 .border { border: 1px solid var(--color-border); }
 .border-b { border-bottom: 1px solid var(--color-border); }
 .rounded-lg { border-radius: var(--radius-lg); }
+.rounded-full { border-radius: 9999px; }
+.p-3 { padding: 0.75rem; }
 .p-4 { padding: 1rem; }
 .p-6 { padding: 1.5rem; }
+.px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+.py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
 .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
 .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
 .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
@@ -994,14 +1322,21 @@ onMounted(() => {
 .overflow-x-auto { overflow-x: auto; }
 .min-w-full { min-width: 100%; }
 .w-4 { width: 1rem; }
-.w-4\.h-4 { width: 1rem; height: 1rem; }
 .h-4 { height: 1rem; }
+.h-20 { height: 5rem; }
 .h-24 { height: 6rem; }
 .h-32 { height: 8rem; }
 .h-40 { height: 10rem; }
 .block { display: block; }
+.inline { display: inline; }
 .flex-wrap { flex-wrap: wrap; }
 .justify-end { justify-content: flex-end; }
+.bg-gray-50 { background-color: #f9fafb; }
+.bg-yellow-50 { background-color: #fffbeb; }
+.bg-blue-50 { background-color: #eff6ff; }
+.bg-green-50 { background-color: #f0fdf4; }
+.bg-red-100 { background-color: #fee2e2; }
+.cursor-pointer { cursor: pointer; }
 
 @media (min-width: 1024px) {
   .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
