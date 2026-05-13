@@ -1,0 +1,18 @@
+{
+  "name": "baggage-tracking-system",
+  "version": "1.0.0",
+  "description": "机场遗失行李登记、查找和赔付协同系统",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": ["baggage", "tracking", "airport", "lost-found"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "uuid": "^9.0.0"
+  }
+}

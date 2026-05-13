@@ -1,0 +1,178 @@
+{
+  "registrations": [
+    {
+      "id": "reg-001",
+      "passengerName": "张三",
+      "passengerPhone": "13800138001",
+      "passengerEmail": "zhangsan@example.com",
+      "flightNumber": "MU5101",
+      "flightDate": "2026-05-10",
+      "departureCity": "北京",
+      "arrivalCity": "上海",
+      "baggageTag": "MU8765432100",
+      "baggageType": "托运",
+      "baggageColor": "黑色",
+      "baggageMaterial": "硬壳",
+      "baggageSize": "28寸",
+      "baggageBrand": "Samsonite",
+      "baggageFeatures": "有拉杆、四轮、侧面有红色标签",
+      "contents": "衣物、电子设备、文件",
+      "estimatedValue": 8000,
+      "registrationDate": "2026-05-10T15:30:00Z",
+      "status": "matching",
+      "location": "浦东机场T1",
+      "notes": "旅客情绪较急躁",
+      "handler": "李服务台",
+      "createdAt": "2026-05-13T02:14:44.912Z",
+      "updatedAt": "2026-05-13T02:14:44.912Z"
+    },
+    {
+      "id": "reg-002",
+      "passengerName": "李四",
+      "passengerPhone": "13900139002",
+      "passengerEmail": "lisi@example.com",
+      "flightNumber": "CA1234",
+      "flightDate": "2026-05-11",
+      "departureCity": "广州",
+      "arrivalCity": "北京",
+      "baggageTag": "CA1122334455",
+      "baggageType": "托运",
+      "baggageColor": "蓝色",
+      "baggageMaterial": "布面",
+      "baggageSize": "24寸",
+      "baggageBrand": "Diplomat",
+      "baggageFeatures": "有行李带、正面有品牌logo",
+      "contents": "衣物、洗漱用品",
+      "estimatedValue": 3500,
+      "registrationDate": "2026-05-11T09:45:00Z",
+      "status": "found",
+      "location": "首都机场T3",
+      "notes": "",
+      "handler": "王查询员",
+      "createdAt": "2026-05-13T02:14:44.912Z",
+      "updatedAt": "2026-05-13T02:14:44.912Z"
+    },
+    {
+      "id": "reg-003",
+      "passengerName": "王五",
+      "passengerPhone": "13700137003",
+      "passengerEmail": "wangwu@example.com",
+      "flightNumber": "HU7890",
+      "flightDate": "2026-05-09",
+      "departureCity": "深圳",
+      "arrivalCity": "杭州",
+      "baggageTag": "HU9988776655",
+      "baggageType": "托运",
+      "baggageColor": "银色",
+      "baggageMaterial": "硬壳",
+      "baggageSize": "26寸",
+      "baggageBrand": "Rimowa",
+      "baggageFeatures": "有划痕、顶部有姓名牌",
+      "contents": "商务文件、礼品",
+      "estimatedValue": 12000,
+      "registrationDate": "2026-05-09T20:15:00Z",
+      "status": "claiming",
+      "location": "萧山机场T2",
+      "notes": "商务旅客，需要快速处理",
+      "handler": "张查询员",
+      "createdAt": "2026-05-13T02:14:44.912Z",
+      "updatedAt": "2026-05-13T02:14:44.912Z"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "task-001",
+      "registrationId": "reg-001",
+      "type": "search",
+      "title": "查找黑色Samsonite行李箱",
+      "description": "在浦东机场T1行李区查找黑色Samsonite 28寸硬壳行李箱",
+      "assignee": "王查询员",
+      "status": "in_progress",
+      "priority": "high",
+      "dueDate": "2026-05-13",
+      "notes": "重点检查超时行李区",
+      "createdAt": "2026-05-13T02:14:44.912Z",
+      "updatedAt": "2026-05-13T02:14:44.912Z"
+    },
+    {
+      "id": "task-002",
+      "registrationId": "reg-003",
+      "type": "delivery",
+      "title": "安排行李配送",
+      "description": "确认旅客地址，安排行李配送至杭州市西湖区",
+      "assignee": "李客服",
+      "status": "pending",
+      "priority": "medium",
+      "dueDate": "2026-05-14",
+      "notes": "",
+      "createdAt": "2026-05-13T02:14:44.912Z",
+      "updatedAt": "2026-05-13T02:14:44.912Z"
+    }
+  ],
+  "matches": [
+    {
+      "id": "match-001",
+      "registrationId": "reg-001",
+      "foundItem": {
+        "id": "found-001",
+        "location": "浦东机场T1行李转盘3",
+        "foundDate": "2026-05-12",
+        "color": "黑色",
+        "material": "硬壳",
+        "size": "28寸",
+        "tagNumber": "MU8765432100"
+      },
+      "matchScore": 95,
+      "status": "confirmed",
+      "matchedBy": "王查询员",
+      "matchedAt": "2026-05-12T10:30:00Z"
+    },
+    {
+      "id": "match-002",
+      "registrationId": "reg-003",
+      "foundItem": {
+        "id": "found-002",
+        "location": "深圳机场T3失物招领处",
+        "foundDate": "2026-05-10",
+        "color": "银色",
+        "material": "硬壳",
+        "size": "26寸",
+        "tagNumber": "HU9988776655"
+      },
+      "matchScore": 88,
+      "status": "pending",
+      "matchedBy": "张查询员",
+      "matchedAt": "2026-05-11T14:20:00Z"
+    }
+  ],
+  "claims": [
+    {
+      "id": "claim-001",
+      "registrationId": "reg-002",
+      "claimantName": "李四",
+      "amount": 3500,
+      "status": "approved",
+      "paymentMethod": "银行转账",
+      "bankName": "中国工商银行",
+      "accountNumber": "****8888",
+      "approvedBy": "陈理赔",
+      "approvedDate": "2026-05-12",
+      "notes": "行李确认无法找回，按估值全额赔付",
+      "createdAt": "2026-05-13T02:14:44.912Z",
+      "updatedAt": "2026-05-13T02:14:44.912Z"
+    }
+  ],
+  "notifications": [
+    {
+      "id": "notif-001",
+      "registrationId": "reg-002",
+      "type": "claim_approved",
+      "recipient": "李四",
+      "recipientPhone": "13900139002",
+      "message": "您的行李赔付申请已批准，赔付金额3500元，将于3个工作日内到账。",
+      "status": "sent",
+      "sentAt": "2026-05-12T11:00:00Z",
+      "createdAt": "2026-05-13T02:14:44.912Z"
+    }
+  ]
+}
