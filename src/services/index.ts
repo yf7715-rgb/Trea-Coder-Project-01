@@ -1,14 +1,4 @@
-import {
-  mockDeliveryOrders,
-  mockDrugBatches,
-  mockTemperatureNodes,
-  mockRouteStatuses,
-  mockTemperatureAlarms,
-  mockSignOffReviews,
-  mockRejectionReasons,
-  mockQualityControls,
-  mockUsers
-} from '@/data/mockData';
+import { storage } from '@/data/storage';
 import type {
   DeliveryOrder,
   DrugBatch,
@@ -26,7 +16,7 @@ import type {
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-const SIMULATED_DELAY = 300;
+const SIMULATED_DELAY = 200;
 
 function handleResponse<T>(data: T, success = true, message = '操作成功'): ApiResponse<T> {
   return {
@@ -50,7 +40,7 @@ function paginate<T>(items: T[], page: number, pageSize: number): PaginatedRespo
 export const deliveryOrderService = {
   async list(params: FilterParams = {}): Promise<ApiResponse<PaginatedResponse<DeliveryOrder>>> {
     await delay(SIMULATED_DELAY);
-    let orders = [...mockDeliveryOrders];
+    let orders = [...storage.getDeliveryOrders()];
     
     if (params.keyword) {
       const keyword = params.keyword.toLowerCase();
@@ -81,7 +71,8 @@ export const deliveryOrderService = {
 
   async get(id: string): Promise<ApiResponse<DeliveryOrder | null>> {
     await delay(SIMULATED_DELAY);
-    const order = mockDeliveryOrders.find(o => o.id === id) || null;
+    const orders = storage.getDeliveryOrders();
+    const order = orders.find(o => o.id === id) || null;
     return handleResponse(order);
   },
 
@@ -107,29 +98,35 @@ export const deliveryOrderService = {
       alarmCount: data.alarmCount || 0,
       temperatureRange: data.temperatureRange || { min: 2, max: 8 }
     };
-    mockDeliveryOrders.unshift(newOrder);
+    const orders = storage.getDeliveryOrders();
+    orders.unshift(newOrder);
+    storage.setDeliveryOrders(orders);
     return handleResponse(newOrder);
   },
 
   async update(id: string, data: Partial<DeliveryOrder>): Promise<ApiResponse<DeliveryOrder | null>> {
     await delay(SIMULATED_DELAY);
-    const index = mockDeliveryOrders.findIndex(o => o.id === id);
+    const orders = storage.getDeliveryOrders();
+    const index = orders.findIndex(o => o.id === id);
     if (index === -1) return handleResponse(null, false, '订单不存在');
     
-    mockDeliveryOrders[index] = {
-      ...mockDeliveryOrders[index],
+    orders[index] = {
+      ...orders[index],
       ...data,
       updateTime: new Date().toISOString()
     };
-    return handleResponse(mockDeliveryOrders[index]);
+    storage.setDeliveryOrders(orders);
+    return handleResponse(orders[index]);
   },
 
   async delete(id: string): Promise<ApiResponse<boolean>> {
     await delay(SIMULATED_DELAY);
-    const index = mockDeliveryOrders.findIndex(o => o.id === id);
+    const orders = storage.getDeliveryOrders();
+    const index = orders.findIndex(o => o.id === id);
     if (index === -1) return handleResponse(false, false, '订单不存在');
     
-    mockDeliveryOrders.splice(index, 1);
+    orders.splice(index, 1);
+    storage.setDeliveryOrders(orders);
     return handleResponse(true);
   },
 
@@ -142,7 +139,7 @@ export const deliveryOrderService = {
 export const drugBatchService = {
   async list(params: FilterParams & { orderId?: string } = {}): Promise<ApiResponse<PaginatedResponse<DrugBatch>>> {
     await delay(SIMULATED_DELAY);
-    let batches = [...mockDrugBatches];
+    let batches = [...storage.getDrugBatches()];
     
     if (params.orderId) {
       batches = batches.filter(b => b.orderId === params.orderId);
@@ -165,7 +162,8 @@ export const drugBatchService = {
 
   async get(id: string): Promise<ApiResponse<DrugBatch | null>> {
     await delay(SIMULATED_DELAY);
-    const batch = mockDrugBatches.find(b => b.id === id) || null;
+    const batches = storage.getDrugBatches();
+    const batch = batches.find(b => b.id === id) || null;
     return handleResponse(batch);
   },
 
@@ -190,29 +188,35 @@ export const drugBatchService = {
       createTime: new Date().toISOString(),
       updateTime: new Date().toISOString()
     };
-    mockDrugBatches.unshift(newBatch);
+    const batches = storage.getDrugBatches();
+    batches.unshift(newBatch);
+    storage.setDrugBatches(batches);
     return handleResponse(newBatch);
   },
 
   async update(id: string, data: Partial<DrugBatch>): Promise<ApiResponse<DrugBatch | null>> {
     await delay(SIMULATED_DELAY);
-    const index = mockDrugBatches.findIndex(b => b.id === id);
+    const batches = storage.getDrugBatches();
+    const index = batches.findIndex(b => b.id === id);
     if (index === -1) return handleResponse(null, false, '批次不存在');
     
-    mockDrugBatches[index] = {
-      ...mockDrugBatches[index],
+    batches[index] = {
+      ...batches[index],
       ...data,
       updateTime: new Date().toISOString()
     };
-    return handleResponse(mockDrugBatches[index]);
+    storage.setDrugBatches(batches);
+    return handleResponse(batches[index]);
   },
 
   async delete(id: string): Promise<ApiResponse<boolean>> {
     await delay(SIMULATED_DELAY);
-    const index = mockDrugBatches.findIndex(b => b.id === id);
+    const batches = storage.getDrugBatches();
+    const index = batches.findIndex(b => b.id === id);
     if (index === -1) return handleResponse(false, false, '批次不存在');
     
-    mockDrugBatches.splice(index, 1);
+    batches.splice(index, 1);
+    storage.setDrugBatches(batches);
     return handleResponse(true);
   }
 };
@@ -220,7 +224,7 @@ export const drugBatchService = {
 export const temperatureNodeService = {
   async list(params: FilterParams & { orderId?: string, batchId?: string } = {}): Promise<ApiResponse<TemperatureNode[]>> {
     await delay(SIMULATED_DELAY);
-    let nodes = [...mockTemperatureNodes];
+    let nodes = [...storage.getTemperatureNodes()];
     
     if (params.orderId) {
       nodes = nodes.filter(n => n.orderId === params.orderId);
@@ -236,7 +240,8 @@ export const temperatureNodeService = {
 
   async get(id: string): Promise<ApiResponse<TemperatureNode | null>> {
     await delay(SIMULATED_DELAY);
-    const node = mockTemperatureNodes.find(n => n.id === id) || null;
+    const nodes = storage.getTemperatureNodes();
+    const node = nodes.find(n => n.id === id) || null;
     return handleResponse(node);
   },
 
@@ -252,7 +257,9 @@ export const temperatureNodeService = {
       status: data.status || 'normal',
       sensorId: data.sensorId
     };
-    mockTemperatureNodes.unshift(newNode);
+    const nodes = storage.getTemperatureNodes();
+    nodes.unshift(newNode);
+    storage.setTemperatureNodes(nodes);
     return handleResponse(newNode);
   }
 };
@@ -260,7 +267,7 @@ export const temperatureNodeService = {
 export const routeStatusService = {
   async list(params: FilterParams & { orderId?: string } = {}): Promise<ApiResponse<RouteStatus[]>> {
     await delay(SIMULATED_DELAY);
-    let routes = [...mockRouteStatuses];
+    let routes = [...storage.getRouteStatuses()];
     
     if (params.orderId) {
       routes = routes.filter(r => r.orderId === params.orderId);
@@ -272,7 +279,8 @@ export const routeStatusService = {
 
   async get(id: string): Promise<ApiResponse<RouteStatus | null>> {
     await delay(SIMULATED_DELAY);
-    const route = mockRouteStatuses.find(r => r.id === id) || null;
+    const routes = storage.getRouteStatuses();
+    const route = routes.find(r => r.id === id) || null;
     return handleResponse(route);
   },
 
@@ -288,7 +296,9 @@ export const routeStatusService = {
       operatorId: data.operatorId,
       operatorName: data.operatorName
     };
-    mockRouteStatuses.unshift(newRoute);
+    const routes = storage.getRouteStatuses();
+    routes.unshift(newRoute);
+    storage.setRouteStatuses(routes);
     return handleResponse(newRoute);
   }
 };
@@ -296,7 +306,7 @@ export const routeStatusService = {
 export const temperatureAlarmService = {
   async list(params: FilterParams & { orderId?: string, severity?: string, status?: string } = {}): Promise<ApiResponse<PaginatedResponse<TemperatureAlarm>>> {
     await delay(SIMULATED_DELAY);
-    let alarms = [...mockTemperatureAlarms];
+    let alarms = [...storage.getTemperatureAlarms()];
     
     if (params.orderId) {
       alarms = alarms.filter(a => a.orderId === params.orderId);
@@ -320,7 +330,8 @@ export const temperatureAlarmService = {
 
   async get(id: string): Promise<ApiResponse<TemperatureAlarm | null>> {
     await delay(SIMULATED_DELAY);
-    const alarm = mockTemperatureAlarms.find(a => a.id === id) || null;
+    const alarms = storage.getTemperatureAlarms();
+    const alarm = alarms.find(a => a.id === id) || null;
     return handleResponse(alarm);
   },
 
@@ -348,32 +359,37 @@ export const temperatureAlarmService = {
       description: data.description || '',
       createTime: new Date().toISOString()
     };
-    mockTemperatureAlarms.unshift(newAlarm);
+    const alarms = storage.getTemperatureAlarms();
+    alarms.unshift(newAlarm);
+    storage.setTemperatureAlarms(alarms);
     return handleResponse(newAlarm);
   },
 
   async acknowledge(id: string, userId: string, userName: string): Promise<ApiResponse<TemperatureAlarm | null>> {
     await delay(SIMULATED_DELAY);
-    const index = mockTemperatureAlarms.findIndex(a => a.id === id);
+    const alarms = storage.getTemperatureAlarms();
+    const index = alarms.findIndex(a => a.id === id);
     if (index === -1) return handleResponse(null, false, '告警不存在');
     
-    mockTemperatureAlarms[index] = {
-      ...mockTemperatureAlarms[index],
+    alarms[index] = {
+      ...alarms[index],
       status: 'acknowledged',
       acknowledgeTime: new Date().toISOString(),
       acknowledgeUserId: userId,
       acknowledgeUserName: userName
     };
-    return handleResponse(mockTemperatureAlarms[index]);
+    storage.setTemperatureAlarms(alarms);
+    return handleResponse(alarms[index]);
   },
 
   async resolve(id: string, userId: string, userName: string, resolution: string): Promise<ApiResponse<TemperatureAlarm | null>> {
     await delay(SIMULATED_DELAY);
-    const index = mockTemperatureAlarms.findIndex(a => a.id === id);
+    const alarms = storage.getTemperatureAlarms();
+    const index = alarms.findIndex(a => a.id === id);
     if (index === -1) return handleResponse(null, false, '告警不存在');
     
-    mockTemperatureAlarms[index] = {
-      ...mockTemperatureAlarms[index],
+    alarms[index] = {
+      ...alarms[index],
       status: 'resolved',
       resolvedTime: new Date().toISOString(),
       resolvedUserId: userId,
@@ -381,14 +397,15 @@ export const temperatureAlarmService = {
       resolution,
       endTime: new Date().toISOString()
     };
-    return handleResponse(mockTemperatureAlarms[index]);
+    storage.setTemperatureAlarms(alarms);
+    return handleResponse(alarms[index]);
   }
 };
 
 export const signOffReviewService = {
   async list(params: FilterParams & { orderId?: string, status?: string } = {}): Promise<ApiResponse<PaginatedResponse<SignOffReview>>> {
     await delay(SIMULATED_DELAY);
-    let reviews = [...mockSignOffReviews];
+    let reviews = [...storage.getSignOffReviews()];
     
     if (params.orderId) {
       reviews = reviews.filter(r => r.orderId === params.orderId);
@@ -408,7 +425,8 @@ export const signOffReviewService = {
 
   async get(id: string): Promise<ApiResponse<SignOffReview | null>> {
     await delay(SIMULATED_DELAY);
-    const review = mockSignOffReviews.find(r => r.id === id) || null;
+    const reviews = storage.getSignOffReviews();
+    const review = reviews.find(r => r.id === id) || null;
     return handleResponse(review);
   },
 
@@ -428,45 +446,66 @@ export const signOffReviewService = {
       createTime: new Date().toISOString(),
       updateTime: new Date().toISOString()
     };
-    mockSignOffReviews.unshift(newReview);
+    const reviews = storage.getSignOffReviews();
+    reviews.unshift(newReview);
+    storage.setSignOffReviews(reviews);
     return handleResponse(newReview);
+  },
+
+  async update(id: string, data: Partial<SignOffReview>): Promise<ApiResponse<SignOffReview | null>> {
+    await delay(SIMULATED_DELAY);
+    const reviews = storage.getSignOffReviews();
+    const index = reviews.findIndex(r => r.id === id);
+    if (index === -1) return handleResponse(null, false, '复核不存在');
+    
+    reviews[index] = {
+      ...reviews[index],
+      ...data,
+      updateTime: new Date().toISOString()
+    };
+    storage.setSignOffReviews(reviews);
+    return handleResponse(reviews[index]);
   },
 
   async approve(id: string, comments?: string): Promise<ApiResponse<SignOffReview | null>> {
     await delay(SIMULATED_DELAY);
-    const index = mockSignOffReviews.findIndex(r => r.id === id);
+    const reviews = storage.getSignOffReviews();
+    const index = reviews.findIndex(r => r.id === id);
     if (index === -1) return handleResponse(null, false, '复核不存在');
     
-    mockSignOffReviews[index] = {
-      ...mockSignOffReviews[index],
+    reviews[index] = {
+      ...reviews[index],
       status: 'approved',
       reviewTime: new Date().toISOString(),
       comments,
       updateTime: new Date().toISOString()
     };
-    return handleResponse(mockSignOffReviews[index]);
+    storage.setSignOffReviews(reviews);
+    return handleResponse(reviews[index]);
   },
 
   async reject(id: string, comments: string): Promise<ApiResponse<SignOffReview | null>> {
     await delay(SIMULATED_DELAY);
-    const index = mockSignOffReviews.findIndex(r => r.id === id);
+    const reviews = storage.getSignOffReviews();
+    const index = reviews.findIndex(r => r.id === id);
     if (index === -1) return handleResponse(null, false, '复核不存在');
     
-    mockSignOffReviews[index] = {
-      ...mockSignOffReviews[index],
+    reviews[index] = {
+      ...reviews[index],
       status: 'rejected',
       reviewTime: new Date().toISOString(),
       comments,
       updateTime: new Date().toISOString()
     };
-    return handleResponse(mockSignOffReviews[index]);
+    storage.setSignOffReviews(reviews);
+    return handleResponse(reviews[index]);
   }
 };
 
 export const rejectionReasonService = {
   async list(params: FilterParams & { orderId?: string, status?: string } = {}): Promise<ApiResponse<PaginatedResponse<RejectionReason>>> {
     await delay(SIMULATED_DELAY);
-    let reasons = [...mockRejectionReasons];
+    let reasons = [...storage.getRejectionReasons()];
     
     if (params.orderId) {
       reasons = reasons.filter(r => r.orderId === params.orderId);
@@ -486,7 +525,8 @@ export const rejectionReasonService = {
 
   async get(id: string): Promise<ApiResponse<RejectionReason | null>> {
     await delay(SIMULATED_DELAY);
-    const reason = mockRejectionReasons.find(r => r.id === id) || null;
+    const reasons = storage.getRejectionReasons();
+    const reason = reasons.find(r => r.id === id) || null;
     return handleResponse(reason);
   },
 
@@ -507,31 +547,35 @@ export const rejectionReasonService = {
       handlingComments: data.handlingComments,
       handlingTime: data.handlingTime
     };
-    mockRejectionReasons.unshift(newReason);
+    const reasons = storage.getRejectionReasons();
+    reasons.unshift(newReason);
+    storage.setRejectionReasons(reasons);
     return handleResponse(newReason);
   },
 
   async handle(id: string, handlerId: string, handlerName: string, handlingComments: string): Promise<ApiResponse<RejectionReason | null>> {
     await delay(SIMULATED_DELAY);
-    const index = mockRejectionReasons.findIndex(r => r.id === id);
+    const reasons = storage.getRejectionReasons();
+    const index = reasons.findIndex(r => r.id === id);
     if (index === -1) return handleResponse(null, false, '拒收原因不存在');
     
-    mockRejectionReasons[index] = {
-      ...mockRejectionReasons[index],
+    reasons[index] = {
+      ...reasons[index],
       status: 'resolved',
       handlerId,
       handlerName,
       handlingComments,
       handlingTime: new Date().toISOString()
     };
-    return handleResponse(mockRejectionReasons[index]);
+    storage.setRejectionReasons(reasons);
+    return handleResponse(reasons[index]);
   }
 };
 
 export const qualityControlService = {
   async list(params: FilterParams & { orderId?: string, status?: string } = {}): Promise<ApiResponse<PaginatedResponse<QualityControl>>> {
     await delay(SIMULATED_DELAY);
-    let controls = [...mockQualityControls];
+    let controls = [...storage.getQualityControls()];
     
     if (params.orderId) {
       controls = controls.filter(c => c.orderId === params.orderId);
@@ -551,7 +595,8 @@ export const qualityControlService = {
 
   async get(id: string): Promise<ApiResponse<QualityControl | null>> {
     await delay(SIMULATED_DELAY);
-    const control = mockQualityControls.find(c => c.id === id) || null;
+    const controls = storage.getQualityControls();
+    const control = controls.find(c => c.id === id) || null;
     return handleResponse(control);
   },
 
@@ -572,30 +617,35 @@ export const qualityControlService = {
       createTime: new Date().toISOString(),
       updateTime: new Date().toISOString()
     };
-    mockQualityControls.unshift(newControl);
+    const controls = storage.getQualityControls();
+    controls.unshift(newControl);
+    storage.setQualityControls(controls);
     return handleResponse(newControl);
   },
 
   async update(id: string, data: Partial<QualityControl>): Promise<ApiResponse<QualityControl | null>> {
     await delay(SIMULATED_DELAY);
-    const index = mockQualityControls.findIndex(c => c.id === id);
+    const controls = storage.getQualityControls();
+    const index = controls.findIndex(c => c.id === id);
     if (index === -1) return handleResponse(null, false, '质控处理不存在');
     
-    mockQualityControls[index] = {
-      ...mockQualityControls[index],
+    controls[index] = {
+      ...controls[index],
       ...data,
       updateTime: new Date().toISOString()
     };
-    return handleResponse(mockQualityControls[index]);
+    storage.setQualityControls(controls);
+    return handleResponse(controls[index]);
   },
 
   async investigate(id: string, investigatorId: string, investigatorName: string, findings: string): Promise<ApiResponse<QualityControl | null>> {
     await delay(SIMULATED_DELAY);
-    const index = mockQualityControls.findIndex(c => c.id === id);
+    const controls = storage.getQualityControls();
+    const index = controls.findIndex(c => c.id === id);
     if (index === -1) return handleResponse(null, false, '质控处理不存在');
     
-    mockQualityControls[index] = {
-      ...mockQualityControls[index],
+    controls[index] = {
+      ...controls[index],
       status: 'under_review',
       investigatorId,
       investigatorName,
@@ -603,7 +653,8 @@ export const qualityControlService = {
       investigationTime: new Date().toISOString(),
       updateTime: new Date().toISOString()
     };
-    return handleResponse(mockQualityControls[index]);
+    storage.setQualityControls(controls);
+    return handleResponse(controls[index]);
   },
 
   async makeDecision(
@@ -612,36 +663,48 @@ export const qualityControlService = {
     comments: string
   ): Promise<ApiResponse<QualityControl | null>> {
     await delay(SIMULATED_DELAY);
-    const index = mockQualityControls.findIndex(c => c.id === id);
+    const controls = storage.getQualityControls();
+    const index = controls.findIndex(c => c.id === id);
     if (index === -1) return handleResponse(null, false, '质控处理不存在');
     
-    mockQualityControls[index] = {
-      ...mockQualityControls[index],
+    controls[index] = {
+      ...controls[index],
       status: 'approved',
       decision,
       decisionComments: comments,
       decisionTime: new Date().toISOString(),
       updateTime: new Date().toISOString()
     };
-    return handleResponse(mockQualityControls[index]);
+    storage.setQualityControls(controls);
+    return handleResponse(controls[index]);
   }
 };
 
 export const userService = {
   async list(): Promise<ApiResponse<User[]>> {
     await delay(SIMULATED_DELAY);
-    return handleResponse([...mockUsers]);
+    return handleResponse([...storage.getUsers()]);
   },
 
   async get(id: string): Promise<ApiResponse<User | null>> {
     await delay(SIMULATED_DELAY);
-    const user = mockUsers.find(u => u.id === id) || null;
+    const users = storage.getUsers();
+    const user = users.find(u => u.id === id) || null;
     return handleResponse(user);
   },
 
   async getDrivers(): Promise<ApiResponse<User[]>> {
     await delay(SIMULATED_DELAY);
-    const drivers = mockUsers.filter(u => u.role === 'driver');
+    const users = storage.getUsers();
+    const drivers = users.filter(u => u.role === 'driver');
     return handleResponse(drivers);
+  }
+};
+
+export const dataService = {
+  async reset(): Promise<ApiResponse<boolean>> {
+    await delay(SIMULATED_DELAY);
+    storage.reset();
+    return handleResponse(true);
   }
 };
