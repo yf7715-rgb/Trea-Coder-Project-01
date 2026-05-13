@@ -71,7 +71,7 @@
       "contents": "商务文件、礼品",
       "estimatedValue": 12000,
       "registrationDate": "2026-05-09T20:15:00Z",
-      "status": "claiming",
+      "status": "found",
       "location": "萧山机场T2",
       "notes": "商务旅客，需要快速处理",
       "handler": "张查询员",
@@ -80,17 +80,6 @@
     }
   ],
   "tasks": [
-    {
-      "id": "task-b3b56d84",
-      "title": "测试任务",
-      "type": "search",
-      "registrationId": "reg-002",
-      "assignee": "测试员",
-      "priority": "medium",
-      "status": "pending",
-      "createdAt": "2026-05-13T02:37:57.322Z",
-      "updatedAt": "2026-05-13T02:37:57.322Z"
-    },
     {
       "id": "task-001",
       "registrationId": "reg-001",
@@ -134,7 +123,7 @@
         "tagNumber": "MU8765432100"
       },
       "matchScore": 95,
-      "status": "confirmed",
+      "status": "pending",
       "matchedBy": "王查询员",
       "matchedAt": "2026-05-12T10:30:00Z"
     },
@@ -151,22 +140,12 @@
         "tagNumber": "HU9988776655"
       },
       "matchScore": 88,
-      "status": "pending",
+      "status": "confirmed",
       "matchedBy": "张查询员",
       "matchedAt": "2026-05-11T14:20:00Z"
     }
   ],
   "claims": [
-    {
-      "id": "claim-8e18d3f3",
-      "claimantName": "王五",
-      "amount": 12000,
-      "registrationId": "reg-003",
-      "paymentMethod": "银行转账",
-      "status": "pending",
-      "createdAt": "2026-05-13T02:38:10.529Z",
-      "updatedAt": "2026-05-13T02:38:10.529Z"
-    },
     {
       "id": "claim-001",
       "registrationId": "reg-002",
@@ -184,17 +163,6 @@
     }
   ],
   "notifications": [
-    {
-      "id": "notif-c6328b63",
-      "registrationId": "reg-002",
-      "recipient": "李四",
-      "recipientPhone": "13900139002",
-      "message": "您好李四，您的行李已有初步线索，我们正在核实，请保持电话畅通。",
-      "type": "sms",
-      "status": "sent",
-      "sentAt": "2026-05-13T02:20:36.804Z",
-      "createdAt": "2026-05-13T02:20:36.804Z"
-    },
     {
       "id": "notif-001",
       "registrationId": "reg-002",

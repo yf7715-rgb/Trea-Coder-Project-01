@@ -99,7 +99,7 @@ function initializeData() {
                 contents: '商务文件、礼品',
                 estimatedValue: 12000,
                 registrationDate: '2026-05-09T20:15:00Z',
-                status: 'claiming',
+                status: 'found',
                 location: '萧山机场T2',
                 notes: '商务旅客，需要快速处理',
                 handler: '张查询员',
@@ -151,7 +151,7 @@ function initializeData() {
                     tagNumber: 'MU8765432100'
                 },
                 matchScore: 95,
-                status: 'confirmed',
+                status: 'pending',
                 matchedBy: '王查询员',
                 matchedAt: '2026-05-12T10:30:00Z'
             },
@@ -168,7 +168,7 @@ function initializeData() {
                     tagNumber: 'HU9988776655'
                 },
                 matchScore: 88,
-                status: 'pending',
+                status: 'confirmed',
                 matchedBy: '张查询员',
                 matchedAt: '2026-05-11T14:20:00Z'
             }
