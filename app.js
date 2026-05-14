@@ -30,13 +30,9 @@ const App = {
         app.innerHTML = `
             <div class="main-layout">
                 ${Navigation.renderSidebar()}
-                <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
                 <main class="main-content">
                     <header class="topbar">
                         <div style="display: flex; align-items: center; gap: var(--space-3);">
-                            <button class="btn btn-ghost btn-icon sidebar-toggle" title="菜单">
-                                ${CommonComponents.getIcon('menu')}
-                            </button>
                             <div>
                                 <div class="page-title" id="pageTitle">工作台</div>
                                 <div class="page-subtitle" id="pageSubtitle">养老机构照护管理系统</div>
@@ -55,38 +51,6 @@ const App = {
         `;
 
         Navigation.bindSidebarEvents();
-        this.bindSidebarToggle();
-    },
-
-    bindSidebarToggle() {
-        const toggleBtn = document.querySelector('.sidebar-toggle');
-        const sidebar = document.getElementById('sidebar');
-        const backdrop = document.getElementById('sidebarBackdrop');
-        
-        const openSidebar = () => {
-            sidebar?.classList.add('open');
-            backdrop?.classList.add('open');
-        };
-        
-        const closeSidebar = () => {
-            sidebar?.classList.remove('open');
-            backdrop?.classList.remove('open');
-        };
-        
-        const toggleSidebar = () => {
-            if (sidebar?.classList.contains('open')) {
-                closeSidebar();
-            } else {
-                openSidebar();
-            }
-        };
-        
-        toggleBtn?.addEventListener('click', toggleSidebar);
-        backdrop?.addEventListener('click', closeSidebar);
-
-        document.querySelectorAll('.nav-item').forEach(item => {
-            item.addEventListener('click', closeSidebar);
-        });
     },
 
     async navigateTo(pageName) {

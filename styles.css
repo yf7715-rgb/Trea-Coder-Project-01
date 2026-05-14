@@ -1498,38 +1498,18 @@ button, input, select, textarea {
     }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
     .sidebar {
-        width: 80px;
+        width: 260px;
         z-index: 1001;
     }
     
-    .sidebar-backdrop {
-        display: none;
-    }
-    
     .main-content {
-        margin-left: 80px;
-    }
-    
-    .nav-label, .nav-section-title, .logo-text, .logo-subtext, .user-details {
-        display: none;
-    }
-    
-    .nav-badge {
-        position: absolute;
-        top: 5px;
-        right: 5px;
+        margin-left: 260px;
     }
     
     .form-row {
         grid-template-columns: 1fr;
-    }
-}
-
-@media (min-width: 901px) {
-    .sidebar-toggle {
-        display: none;
     }
 }
 
