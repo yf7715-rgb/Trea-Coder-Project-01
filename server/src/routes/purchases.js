@@ -21,19 +21,12 @@ router.get('/', (req, res) => {
 
   const whereClause = where.length ? ' WHERE ' + where.join(' AND ') : '';
 
-  const subWhere = where.length ? ' WHERE ' + where.join(' AND ') : '';
-
-  let query = `
-    SELECT 
-      p.id, p.member_id, p.purchase_date, p.notes, p.created_at,
-      m.name as member_name, m.member_code,
-      b.id as book_id, b.title as book_title, b.author, b.isbn, b.category,
-      pi.quantity, pi.unit_price, pi.subtotal,
-      CASE WHEN m.id IS NOT NULL THEN CAST(FLOOR(pi.subtotal) AS INTEGER) ELSE 0 END as points_awarded
+  let pagedQuery = `
+    SELECT DISTINCT p.id
     FROM purchases p
     LEFT JOIN members m ON p.member_id = m.id
-    JOIN purchase_items pi ON p.id = pi.purchase_id
-    JOIN books b ON pi.book_id = b.id
+    LEFT JOIN purchase_items pi ON p.id = pi.purchase_id
+    LEFT JOIN books b ON pi.book_id = b.id
     ${whereClause}
     ORDER BY p.purchase_date DESC
     LIMIT ? OFFSET ?
@@ -45,14 +38,45 @@ router.get('/', (req, res) => {
     LEFT JOIN members m ON p.member_id = m.id
     LEFT JOIN purchase_items pi ON p.id = pi.purchase_id
     LEFT JOIN books b ON pi.book_id = b.id
-    ${subWhere}
+    ${whereClause}
   `;
 
   const countParams = [...params];
-  params.push(parseInt(limit), offset);
+  const pagedParams = [...params, parseInt(limit), offset];
 
-  const rows = db.prepare(query).all(...params);
+  const pagedIds = db.prepare(pagedQuery).all(...pagedParams).map(r => r.id);
   const { total } = db.prepare(countQuery).get(...countParams);
+
+  if (pagedIds.length === 0) {
+    return res.json({
+      success: true,
+      data: {
+        items: [],
+        total,
+        page: parseInt(page),
+        limit: parseInt(limit),
+        totalPages: Math.ceil(total / parseInt(limit))
+      }
+    });
+  }
+
+  const placeholders = pagedIds.map(() => '?').join(',');
+  const detailQuery = `
+    SELECT 
+      p.id, p.member_id, p.total_amount, p.purchase_date, p.notes, p.created_at,
+      m.name as member_name, m.member_code,
+      b.id as book_id, b.title as book_title, b.author, b.isbn, b.category,
+      pi.quantity, pi.unit_price, pi.subtotal,
+      CASE WHEN m.id IS NOT NULL THEN CAST(FLOOR(pi.subtotal) AS INTEGER) ELSE 0 END as item_points
+    FROM purchases p
+    LEFT JOIN members m ON p.member_id = m.id
+    JOIN purchase_items pi ON p.id = pi.purchase_id
+    JOIN books b ON pi.book_id = b.id
+    WHERE p.id IN (${placeholders})
+    ORDER BY p.purchase_date DESC
+  `;
+
+  const rows = db.prepare(detailQuery).all(...pagedIds);
 
   const groupedPurchases = [];
   const purchaseMap = new Map();
@@ -65,9 +89,9 @@ router.get('/', (req, res) => {
         member_name: row.member_name,
         member_code: row.member_code,
         purchase_date: row.purchase_date,
+        total_amount: row.total_amount || 0,
         notes: row.notes,
         created_at: row.created_at,
-        total_amount: 0,
         total_quantity: 0,
         points_awarded: 0,
         books: [],
@@ -75,9 +99,8 @@ router.get('/', (req, res) => {
       });
     }
     const purchase = purchaseMap.get(row.id);
-    purchase.total_amount += row.subtotal;
     purchase.total_quantity += row.quantity;
-    purchase.points_awarded += row.points_awarded || 0;
+    purchase.points_awarded += row.item_points || 0;
     if (!purchase.first_book_title) {
       purchase.first_book_title = row.book_title;
     }

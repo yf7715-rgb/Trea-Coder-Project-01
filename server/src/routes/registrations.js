@@ -194,10 +194,11 @@ router.post('/:id/cancel', (req, res) => {
 });
 
 router.post('/:id/transfer', (req, res) => {
-  const { newMemberId } = req.body;
+  const { newMemberId, toMemberId, to_member_id } = req.body;
+  const targetMemberId = toMemberId || to_member_id || newMemberId;
   const regId = req.params.id;
 
-  if (!newMemberId) {
+  if (!targetMemberId) {
     return res.status(400).json({ success: false, message: '请选择转让目标会员' });
   }
 
@@ -210,13 +211,13 @@ router.post('/:id/transfer', (req, res) => {
     return res.status(400).json({ success: false, message: '当前状态不允许改签' });
   }
 
-  const existing = db.prepare('SELECT * FROM registrations WHERE event_id = ? AND member_id = ?').get(reg.event_id, newMemberId);
+  const existing = db.prepare('SELECT * FROM registrations WHERE event_id = ? AND member_id = ?').get(reg.event_id, targetMemberId);
   if (existing) {
     return res.status(400).json({ success: false, message: '目标会员已报名此活动' });
   }
 
   const now = new Date().toISOString();
-  db.prepare('UPDATE registrations SET member_id = ?, updated_at = ? WHERE id = ?').run(newMemberId, now, regId);
+  db.prepare('UPDATE registrations SET member_id = ? WHERE id = ?').run(targetMemberId, regId);
 
   res.json({ success: true, message: '改签成功' });
 });

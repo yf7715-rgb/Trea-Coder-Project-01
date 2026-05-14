@@ -84,7 +84,7 @@ npm run seed
 npm run dev
 ```
 
-- 前端地址: http://localhost:5173
+- 前端地址: http://localhost:3000
 - 后端地址: http://localhost:3001
 
 ### 4. 登录测试账号
