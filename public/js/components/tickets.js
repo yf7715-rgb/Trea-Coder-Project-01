@@ -132,7 +132,8 @@ function renderTicketsTable() {
             <button class="btn btn-sm btn-success" data-complete-ticket="${ticket.id}">完成</button>
           ` : ''}
           ${ticket.status === 'completed' && Store.canAssignTicket() ? `
-            <button class="btn btn-sm btn-primary" data-close-ticket="${ticket.id}">关闭</button>
+            <button class="btn btn-sm btn-success" data-inspect-pass-ticket="${ticket.id}">复查通过</button>
+            <button class="btn btn-sm btn-danger" data-inspect-fail-ticket="${ticket.id}">复查失败</button>
           ` : ''}
           ${ticket.status === 'completed' && Store.canEvaluate() ? `
             <button class="btn btn-sm btn-warning" data-evaluate-ticket="${ticket.id}">评价</button>
@@ -251,18 +252,33 @@ function bindTicketsEvents() {
     });
   });
 
-  document.querySelectorAll('[data-close-ticket]').forEach(btn => {
+  document.querySelectorAll('[data-inspect-pass-ticket]').forEach(btn => {
     btn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      const ticketId = btn.getAttribute('data-close-ticket');
-      try {
-        await API.tickets.close(ticketId);
-        showToast('工单已关闭', 'success');
-        await loadTicketsData();
-        refreshTicketsTable();
-      } catch (error) {
-        showToast(error.message, 'error');
+      const ticketId = btn.getAttribute('data-inspect-pass-ticket');
+      const ticket = ticketsData.find(t => t.id === ticketId);
+      const room = roomsData.find(r => r.id === ticket?.roomId);
+      
+      if (room?.isOutOfService) {
+        openInspectPassModal(ticketId);
+      } else {
+        try {
+          await API.tickets.inspectPass(ticketId, '', false);
+          showToast('复查通过，房间已更新为干净状态', 'success');
+          await Promise.all([loadTicketsData(), loadRoomsData()]);
+          refreshTicketsTable();
+        } catch (error) {
+          showToast(error.message, 'error');
+        }
       }
+    });
+  });
+
+  document.querySelectorAll('[data-inspect-fail-ticket]').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const ticketId = btn.getAttribute('data-inspect-fail-ticket');
+      openInspectFailModal(ticketId);
     });
   });
 
@@ -324,7 +340,8 @@ function renderTicketDetailPanel() {
             <button class="btn btn-success" id="detail-complete-btn">完成维修</button>
           ` : ''}
           ${ticket.status === 'completed' && Store.canAssignTicket() ? `
-            <button class="btn btn-primary" id="detail-close-btn">关闭工单</button>
+            <button class="btn btn-success" id="detail-inspect-pass-btn">复查通过</button>
+            <button class="btn btn-danger" id="detail-inspect-fail-btn">复查失败</button>
           ` : ''}
           ${ticket.status === 'completed' && Store.canEvaluate() && !evaluation ? `
             <button class="btn btn-warning" id="detail-evaluate-btn">评价服务</button>
@@ -563,18 +580,34 @@ function bindTicketDetailEvents(ticket) {
     });
   }
 
-  const closeBtn = document.getElementById('detail-close-btn');
-  if (closeBtn) {
-    closeBtn.addEventListener('click', async () => {
-      try {
-        await API.tickets.close(ticket.id);
-        showToast('工单已关闭', 'success');
-        document.querySelector('.modal-overlay').remove();
-        await loadTicketsData();
-        refreshTicketsTable();
-      } catch (error) {
-        showToast(error.message, 'error');
+  const inspectPassBtn = document.getElementById('detail-inspect-pass-btn');
+  if (inspectPassBtn) {
+    inspectPassBtn.addEventListener('click', async () => {
+      const ticketData = ticketsData.find(t => t.id === ticket.id);
+      const room = roomsData.find(r => r.id === ticketData?.roomId);
+      const isOutOfService = room?.isOutOfService;
+      
+      if (isOutOfService) {
+        openInspectPassModal(ticket.id);
+      } else {
+        try {
+          await API.tickets.inspectPass(ticket.id, '', false);
+          showToast('复查通过，房间已更新为干净状态', 'success');
+          document.querySelector('.modal-overlay').remove();
+          await Promise.all([loadTicketsData(), loadRoomsData()]);
+          refreshTicketsTable();
+        } catch (error) {
+          showToast(error.message, 'error');
+        }
       }
+    });
+  }
+
+  const inspectFailBtn = document.getElementById('detail-inspect-fail-btn');
+  if (inspectFailBtn) {
+    inspectFailBtn.addEventListener('click', () => {
+      document.querySelector('.modal-overlay').remove();
+      openInspectFailModal(ticket.id);
     });
   }
 
@@ -879,6 +912,124 @@ function openEvaluateModal(ticketId) {
     } finally {
       submitBtn.disabled = false;
       submitBtn.textContent = '提交评价';
+    }
+  });
+}
+
+function openInspectPassModal(ticketId) {
+  const ticket = ticketsData.find(t => t.id === ticketId);
+  if (!ticket) return;
+
+  const room = roomsData.find(r => r.id === ticket.roomId);
+
+  const content = `
+    <div class="modal-header">
+      <h3 class="modal-title">复查通过 - ${ticket.ticketNumber}</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">工单标题</label>
+        <div class="text-sm text-muted">${Utils.escapeHtml(ticket.title)}</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">房间</label>
+        <div class="text-sm text-muted">${ticket.roomNumber}房</div>
+      </div>
+      ${room?.isOutOfService ? `
+        <div class="form-group">
+          <div class="form-check">
+            <input type="checkbox" id="restore-room" class="form-check-input" checked>
+            <label for="restore-room" class="form-check-label">同时恢复该房间使用（解除停用）</label>
+          </div>
+        </div>
+      ` : ''}
+      <div class="form-group">
+        <label class="form-label">备注</label>
+        <textarea class="form-input" id="inspect-pass-comment" rows="2" placeholder="复查通过的备注信息（可选）"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close>取消</button>
+      <button class="btn btn-success" id="submit-inspect-pass-btn">确认通过</button>
+    </div>
+  `;
+
+  const modal = showModal(content);
+
+  const submitBtn = document.getElementById('submit-inspect-pass-btn');
+  submitBtn.addEventListener('click', async () => {
+    const restoreRoom = document.getElementById('restore-room')?.checked || false;
+    const comment = document.getElementById('inspect-pass-comment')?.value || '';
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = '提交中...';
+
+    try {
+      await API.tickets.inspectPass(ticketId, comment, restoreRoom);
+      showToast(restoreRoom ? '复查通过，房间已恢复使用' : '复查通过，房间已更新为干净状态', 'success');
+      closeModal(modal);
+      await Promise.all([loadTicketsData(), loadRoomsData()]);
+      refreshTicketsTable();
+    } catch (error) {
+      showToast(error.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '确认通过';
+    }
+  });
+}
+
+function openInspectFailModal(ticketId) {
+  const ticket = ticketsData.find(t => t.id === ticketId);
+  if (!ticket) return;
+
+  const content = `
+    <div class="modal-header">
+      <h3 class="modal-title">复查失败 - ${ticket.ticketNumber}</h3>
+      <button class="modal-close" data-close>✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">工单标题</label>
+        <div class="text-sm text-muted">${Utils.escapeHtml(ticket.title)}</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">失败原因 *</label>
+        <textarea class="form-input" id="inspect-fail-reason" rows="3" placeholder="请详细说明复查未通过的原因" required></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-close>取消</button>
+      <button class="btn btn-danger" id="submit-inspect-fail-btn">确认失败</button>
+    </div>
+  `;
+
+  const modal = showModal(content);
+
+  const submitBtn = document.getElementById('submit-inspect-fail-btn');
+  submitBtn.addEventListener('click', async () => {
+    const reason = document.getElementById('inspect-fail-reason').value;
+
+    if (!reason || !reason.trim()) {
+      showToast('请填写复查失败原因', 'warning');
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = '提交中...';
+
+    try {
+      await API.tickets.inspectFail(ticketId, reason.trim());
+      showToast('复查未通过，工单已重新开启', 'warning');
+      closeModal(modal);
+      await Promise.all([loadTicketsData(), loadRoomsData()]);
+      refreshTicketsTable();
+    } catch (error) {
+      showToast(error.message, 'error');
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '确认失败';
     }
   });
 }

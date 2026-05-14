@@ -510,6 +510,22 @@ const seedData = {
       createdAt: formatDate(now)
     }
   ],
+  inspections: [
+    {
+      id: 'inspect-001',
+      ticketId: 'ticket-003',
+      ticketNumber: 'T20260514002',
+      roomId: 'room-203',
+      roomNumber: '203',
+      inspectorId: 'user-003',
+      inspectorName: '王主管',
+      inspectorRole: 'housekeeping',
+      result: 'passed',
+      comment: '检查确认衣柜门推拉顺畅，维修质量合格',
+      roomRestored: false,
+      createdAt: formatDate(now)
+    }
+  ],
   roomStatusHistory: [
     {
       id: 'history-001',

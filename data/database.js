@@ -32,6 +32,7 @@ function getDefaultData() {
     maintenance: [],
     spareParts: [],
     evaluations: [],
+    inspections: [],
     roomStatusHistory: []
   };
 }

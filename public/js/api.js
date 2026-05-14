@@ -159,11 +159,30 @@ const API = {
         method: 'PUT'
       });
     },
+    async inspectPass(id, comment, restoreOutOfService) {
+      return API.request(`/api/tickets/${id}/inspect/pass`, {
+        method: 'POST',
+        body: { comment, restoreOutOfService }
+      });
+    },
+    async inspectFail(id, comment) {
+      return API.request(`/api/tickets/${id}/inspect/fail`, {
+        method: 'POST',
+        body: { comment }
+      });
+    },
     async addComment(id, content) {
       return API.request(`/api/tickets/${id}/comments`, {
         method: 'POST',
         body: { content }
       });
+    }
+  },
+
+  inspections: {
+    async getAll(params = {}) {
+      const query = new URLSearchParams(params).toString();
+      return API.request('/api/inspections' + (query ? `?${query}` : ''));
     }
   },
 

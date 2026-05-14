@@ -547,8 +547,211 @@ app.put('/api/tickets/:id/complete', ensureAuth, requireRoles([ROLES.MAINTENANCE
     }
   }
   
+  const roomIndex = data.rooms.findIndex(r => r.id === ticket.roomId);
+  if (roomIndex !== -1 && !data.rooms[roomIndex].isOutOfService) {
+    data.rooms[roomIndex].status = ROOM_STATUS.INSPECTION;
+    data.rooms[roomIndex].notes = '维修完成，等待保洁复查';
+    data.rooms[roomIndex].updatedAt = getNow();
+    
+    data.roomStatusHistory.push({
+      id: 'history-' + uuidv4(),
+      roomId: ticket.roomId,
+      roomNumber: ticket.roomNumber,
+      fromStatus: 'dirty',
+      toStatus: 'inspection',
+      changedBy: req.user.id,
+      changedByName: req.user.name,
+      reason: '维修完成，等待保洁复查',
+      isOutOfServiceChange: false,
+      createdAt: getNow()
+    });
+  }
+  
   saveData(data);
-  res.json(success(data.tickets[ticketIndex], '维修完成'));
+  res.json(success(data.tickets[ticketIndex], '维修完成，已进入复查流程'));
+});
+
+app.post('/api/tickets/:id/inspect/pass', ensureAuth, requireRoles([ROLES.MANAGER, ROLES.HOUSEKEEPING]), (req, res) => {
+  const { comment, restoreOutOfService } = req.body;
+  
+  const data = loadData();
+  const ticketIndex = data.tickets.findIndex(t => t.id === req.params.id);
+  
+  if (ticketIndex === -1) {
+    return res.status(404).json(error('工单不存在'));
+  }
+  
+  const ticket = data.tickets[ticketIndex];
+  
+  if (ticket.status !== 'completed') {
+    return res.status(400).json(error('只有已完成的工单才能复查通过'));
+  }
+  
+  const roomIndex = data.rooms.findIndex(r => r.id === ticket.roomId);
+  let roomRestored = false;
+  
+  if (roomIndex !== -1) {
+    const oldRoom = { ...data.rooms[roomIndex] };
+    
+    if (restoreOutOfService && data.rooms[roomIndex].isOutOfService) {
+      data.rooms[roomIndex].isOutOfService = false;
+      data.rooms[roomIndex].outOfServiceReason = null;
+      data.rooms[roomIndex].outOfServiceStart = null;
+      roomRestored = true;
+    }
+    
+    data.rooms[roomIndex].status = ROOM_STATUS.CLEAN;
+    data.rooms[roomIndex].notes = '';
+    data.rooms[roomIndex].lastCleanedAt = getNow();
+    data.rooms[roomIndex].updatedAt = getNow();
+    
+    const activeTickets = data.tickets.filter(
+      t => t.roomId === ticket.roomId && 
+           !['completed', 'closed', 'cancelled'].includes(t.status)
+    );
+    data.rooms[roomIndex].hasActiveTicket = activeTickets.length > 0;
+    
+    data.roomStatusHistory.push({
+      id: 'history-' + uuidv4(),
+      roomId: ticket.roomId,
+      roomNumber: ticket.roomNumber,
+      fromStatus: oldRoom.status,
+      toStatus: 'clean',
+      changedBy: req.user.id,
+      changedByName: req.user.name,
+      reason: roomRestored ? '复查通过，房间恢复使用' : '复查通过，房间已清洁',
+      isOutOfServiceChange: roomRestored,
+      fromOutOfService: oldRoom.isOutOfService,
+      toOutOfService: false,
+      createdAt: getNow()
+    });
+  }
+  
+  const inspection = {
+    id: 'inspect-' + uuidv4(),
+    ticketId: ticket.id,
+    ticketNumber: ticket.ticketNumber,
+    roomId: ticket.roomId,
+    roomNumber: ticket.roomNumber,
+    inspectorId: req.user.id,
+    inspectorName: req.user.name,
+    inspectorRole: req.user.role,
+    result: 'passed',
+    comment: comment || '',
+    roomRestored: roomRestored,
+    createdAt: getNow()
+  };
+  
+  if (!data.inspections) data.inspections = [];
+  data.inspections.push(inspection);
+  
+  saveData(data);
+  res.json(success({ 
+    ticket: data.tickets[ticketIndex], 
+    inspection,
+    roomRestored 
+  }, roomRestored ? '复查通过，房间已恢复使用' : '复查通过'));
+});
+
+app.post('/api/tickets/:id/inspect/fail', ensureAuth, requireRoles([ROLES.MANAGER, ROLES.HOUSEKEEPING]), (req, res) => {
+  const { comment } = req.body;
+  
+  if (!comment || !comment.trim()) {
+    return res.status(400).json(error('请填写复查失败原因'));
+  }
+  
+  const data = loadData();
+  const ticketIndex = data.tickets.findIndex(t => t.id === req.params.id);
+  
+  if (ticketIndex === -1) {
+    return res.status(404).json(error('工单不存在'));
+  }
+  
+  const ticket = data.tickets[ticketIndex];
+  
+  if (ticket.status !== 'completed') {
+    return res.status(400).json(error('只有已完成的工单才能复查失败'));
+  }
+  
+  data.tickets[ticketIndex].status = TICKET_STATUS.IN_PROGRESS;
+  data.tickets[ticketIndex].completedAt = null;
+  
+  const roomIndex = data.rooms.findIndex(r => r.id === ticket.roomId);
+  if (roomIndex !== -1) {
+    data.rooms[roomIndex].status = ROOM_STATUS.DIRTY;
+    data.rooms[roomIndex].notes = `复查未通过：${comment.trim()}`;
+    data.rooms[roomIndex].updatedAt = getNow();
+    
+    data.roomStatusHistory.push({
+      id: 'history-' + uuidv4(),
+      roomId: ticket.roomId,
+      roomNumber: ticket.roomNumber,
+      fromStatus: 'inspection',
+      toStatus: 'dirty',
+      changedBy: req.user.id,
+      changedByName: req.user.name,
+      reason: `复查未通过：${comment.trim()}`,
+      isOutOfServiceChange: false,
+      createdAt: getNow()
+    });
+  }
+  
+  const inspection = {
+    id: 'inspect-' + uuidv4(),
+    ticketId: ticket.id,
+    ticketNumber: ticket.ticketNumber,
+    roomId: ticket.roomId,
+    roomNumber: ticket.roomNumber,
+    inspectorId: req.user.id,
+    inspectorName: req.user.name,
+    inspectorRole: req.user.role,
+    result: 'failed',
+    comment: comment.trim(),
+    roomRestored: false,
+    createdAt: getNow()
+  };
+  
+  if (!data.inspections) data.inspections = [];
+  data.inspections.push(inspection);
+  
+  const reassignComment = {
+    id: 'comment-' + uuidv4(),
+    userId: req.user.id,
+    userName: req.user.name,
+    content: `复查未通过：${comment.trim()}，请重新维修`,
+    createdAt: getNow()
+  };
+  
+  if (!data.tickets[ticketIndex].comments) {
+    data.tickets[ticketIndex].comments = [];
+  }
+  data.tickets[ticketIndex].comments.push(reassignComment);
+  
+  saveData(data);
+  res.json(success({ 
+    ticket: data.tickets[ticketIndex], 
+    inspection 
+  }, '复查未通过，工单已重新开启'));
+});
+
+app.get('/api/inspections', ensureAuth, (req, res) => {
+  const data = loadData();
+  let inspections = data.inspections || [];
+  
+  const { ticketId, roomId, result } = req.query;
+  
+  if (ticketId) {
+    inspections = inspections.filter(i => i.ticketId === ticketId);
+  }
+  if (roomId) {
+    inspections = inspections.filter(i => i.roomId === roomId);
+  }
+  if (result) {
+    inspections = inspections.filter(i => i.result === result);
+  }
+  
+  inspections.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  res.json(success(inspections));
 });
 
 app.put('/api/tickets/:id/close', ensureAuth, requireRoles([ROLES.MANAGER, ROLES.HOUSEKEEPING]), (req, res) => {

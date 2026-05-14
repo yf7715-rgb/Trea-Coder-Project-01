@@ -162,15 +162,15 @@
       "capacity": 3,
       "price": 888,
       "area": 55,
-      "status": "inspection",
+      "status": "clean",
       "isOutOfService": false,
       "outOfServiceReason": null,
       "outOfServiceStart": null,
-      "hasActiveTicket": true,
-      "lastCleanedAt": "2026-05-14T01:24:40.580Z",
-      "notes": "需要保洁复查",
+      "hasActiveTicket": false,
+      "lastCleanedAt": "2026-05-14T02:19:24.689Z",
+      "notes": "",
       "createdAt": "2026-05-12T01:24:40.580Z",
-      "updatedAt": "2026-05-14T01:24:40.580Z"
+      "updatedAt": "2026-05-14T02:19:24.689Z"
     },
     {
       "id": "room-301",
@@ -526,6 +526,64 @@
       "reason": "保洁完成，等待复查",
       "isOutOfServiceChange": false,
       "createdAt": "2026-05-14T01:24:40.580Z"
+    },
+    {
+      "id": "history-4f199203-54d2-4059-8f9f-a06ea109d4c8",
+      "roomId": "room-203",
+      "roomNumber": "203",
+      "fromStatus": "inspection",
+      "toStatus": "clean",
+      "changedBy": "user-003",
+      "changedByName": "王主管",
+      "reason": "复查通过，房间已清洁",
+      "isOutOfServiceChange": false,
+      "fromOutOfService": false,
+      "toOutOfService": false,
+      "createdAt": "2026-05-14T02:18:18.901Z"
+    },
+    {
+      "id": "history-e133b781-441c-4bec-9dc8-61bcb0ceb085",
+      "roomId": "room-203",
+      "roomNumber": "203",
+      "fromStatus": "clean",
+      "toStatus": "clean",
+      "changedBy": "user-003",
+      "changedByName": "王主管",
+      "reason": "复查通过，房间已清洁",
+      "isOutOfServiceChange": false,
+      "fromOutOfService": false,
+      "toOutOfService": false,
+      "createdAt": "2026-05-14T02:19:24.689Z"
+    }
+  ],
+  "inspections": [
+    {
+      "id": "inspect-27739c98-b186-40c6-b318-c5458e45bbe2",
+      "ticketId": "ticket-003",
+      "ticketNumber": "T20260514002",
+      "roomId": "room-203",
+      "roomNumber": "203",
+      "inspectorId": "user-003",
+      "inspectorName": "王主管",
+      "inspectorRole": "housekeeping",
+      "result": "passed",
+      "comment": "",
+      "roomRestored": false,
+      "createdAt": "2026-05-14T02:18:18.901Z"
+    },
+    {
+      "id": "inspect-7a065251-1174-45dd-8d83-645a0a6efe85",
+      "ticketId": "ticket-003",
+      "ticketNumber": "T20260514002",
+      "roomId": "room-203",
+      "roomNumber": "203",
+      "inspectorId": "user-003",
+      "inspectorName": "王主管",
+      "inspectorRole": "housekeeping",
+      "result": "passed",
+      "comment": "测试复查通过",
+      "roomRestored": false,
+      "createdAt": "2026-05-14T02:19:24.689Z"
     }
   ]
 }
