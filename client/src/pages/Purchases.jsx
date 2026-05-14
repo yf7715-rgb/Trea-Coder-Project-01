@@ -11,7 +11,8 @@ import {
   Users,
   BookOpen,
   X,
-  Save
+  Save,
+  AlertCircle
 } from 'lucide-react';
 import Layout from '../components/Layout/Layout';
 import PageHeader from '../components/Layout/PageHeader';
@@ -176,175 +177,197 @@ export default function Purchases() {
     );
   }
 
+  const hasError = error && !loading && purchases.length === 0;
+
   return (
     <Layout>
       <PageHeader
         title="购书记录"
         description="记录会员的购书情况，支持积分奖励"
         action={
-          <Button onClick={openCreateForm}>
-            <Plus className="w-4 h-4" />
-            新增记录
-          </Button>
+          !hasError && (
+            <Button onClick={openCreateForm}>
+              <Plus className="w-4 h-4" />
+              新增记录
+            </Button>
+          )
         }
       />
 
-      {success && <Alert variant="success" className="mb-4">{success}</Alert>}
-      {error && <Alert variant="error" className="mb-4">{error}</Alert>}
+      {!hasError && success && <Alert variant="success" className="mb-4">{success}</Alert>}
+      {!hasError && error && <Alert variant="error" className="mb-4">{error}</Alert>}
 
-      <Card className="mb-6">
-        <div className="p-4">
-          <div className="flex flex-col md:flex-row gap-4">
-            <div className="flex-1">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
-                <input
-                  type="text"
-                  placeholder="搜索会员姓名或书名..."
-                  value={filters.search}
-                  onChange={(e) => {
-                    setFilters({ ...filters, search: e.target.value });
-                    setPage(1);
-                  }}
-                  className="w-full pl-10 pr-4 py-2 border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-stone-500"
-                />
-              </div>
+      {hasError ? (
+        <Card>
+          <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+            <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mb-4">
+              <AlertCircle className="w-8 h-8 text-red-400" />
             </div>
-            <Button
-              variant={showFilters ? 'primary' : 'secondary'}
-              onClick={() => setShowFilters(!showFilters)}
-            >
-              <Filter className="w-4 h-4" />
-              筛选
-            </Button>
-            <Button variant="ghost" onClick={loadPurchases} disabled={loading}>
+            <h3 className="text-lg font-medium text-stone-900 mb-2">加载失败</h3>
+            <p className="text-sm text-stone-500 max-w-sm mb-6">{error}</p>
+            <Button onClick={loadPurchases} loading={loading}>
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              刷新
+              重新加载
             </Button>
           </div>
-
-          {showFilters && (
-            <div className="mt-4 pt-4 border-t border-stone-100 grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Select
-                label="选择会员"
-                value={filters.memberId}
-                onChange={(e) => {
-                  setFilters({ ...filters, memberId: e.target.value });
-                  setPage(1);
-                }}
-                options={[
-                  { value: '', label: '全部会员' },
-                  ...members.map(m => ({ value: m.id, label: `${m.name} (${m.phone || m.email})` })),
-                ]}
-              />
-              <div className="flex items-end">
-                <Button variant="ghost" onClick={clearFilters}>
-                  清除筛选
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      </Card>
-
-      {purchases.length === 0 ? (
-        <Card>
-          <EmptyState
-            type="purchases"
-            title="暂无购书记录"
-            description={
-              filters.search || filters.memberId
-                ? '没有符合条件的购书记录，请尝试调整筛选条件'
-                : '还没有任何购书记录'
-            }
-            action={
-              <Button onClick={openCreateForm}>
-                <Plus className="w-4 h-4" />
-                添加第一条记录
-              </Button>
-            }
-          />
         </Card>
       ) : (
         <>
-          <Card>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-stone-50">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">
-                      购买时间
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">
-                      会员
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">
-                      书籍
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">
-                      数量
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">
-                      金额
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">
-                      积分奖励
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-100">
-                  {purchases.map((purchase) => (
-                    <tr key={purchase.id} className="hover:bg-stone-50">
-                      <td className="px-4 py-4 whitespace-nowrap text-sm text-stone-500">
-                        {dayjs(purchase.purchase_date).format('YYYY-MM-DD HH:mm')}
-                      </td>
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <Users className="w-4 h-4 text-stone-400" />
-                          <span className="text-sm text-stone-900">
-                            {purchase.member_name || '未知会员'}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2">
-                          <BookOpen className="w-4 h-4 text-stone-400" />
-                          <span className="text-sm text-stone-900">
-                            {purchase.first_book_title || (purchase.books && purchase.books[0]?.book_title) || '未知书籍'}
-                          </span>
-                          {purchase.books && purchase.books.length > 1 && (
-                            <span className="text-xs text-stone-400">等 {purchase.books.length} 本</span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <span className="text-sm text-stone-900">{purchase.total_quantity || 1} 本</span>
-                      </td>
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <div className="flex items-center gap-1">
-                          <DollarSign className="w-4 h-4 text-green-500" />
-                          <span className="text-sm font-medium text-green-700">
-                            ¥{typeof purchase.total_amount === 'number' ? purchase.total_amount.toFixed(2) : (purchase.total_amount || '0.00')}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <Badge className="bg-amber-100 text-amber-800">
-                          +{purchase.points_awarded || 0} 积分
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {totalPages > 1 && (
-              <div className="px-4 py-3 border-t border-stone-100">
-                <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+          <Card className="mb-6">
+            <div className="p-4">
+              <div className="flex flex-col md:flex-row gap-4">
+                <div className="flex-1">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
+                    <input
+                      type="text"
+                      placeholder="搜索会员姓名或书名..."
+                      value={filters.search}
+                      onChange={(e) => {
+                        setFilters({ ...filters, search: e.target.value });
+                        setPage(1);
+                      }}
+                      className="w-full pl-10 pr-4 py-2 border border-stone-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-stone-500"
+                    />
+                  </div>
+                </div>
+                <Button
+                  variant={showFilters ? 'primary' : 'secondary'}
+                  onClick={() => setShowFilters(!showFilters)}
+                >
+                  <Filter className="w-4 h-4" />
+                  筛选
+                </Button>
+                <Button variant="ghost" onClick={loadPurchases} disabled={loading}>
+                  <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                  刷新
+                </Button>
               </div>
-            )}
+
+              {showFilters && (
+                <div className="mt-4 pt-4 border-t border-stone-100 grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <Select
+                    label="选择会员"
+                    value={filters.memberId}
+                    onChange={(e) => {
+                      setFilters({ ...filters, memberId: e.target.value });
+                      setPage(1);
+                    }}
+                    options={[
+                      { value: '', label: '全部会员' },
+                      ...members.map(m => ({ value: m.id, label: `${m.name} (${m.phone || m.email})` })),
+                    ]}
+                  />
+                  <div className="flex items-end">
+                    <Button variant="ghost" onClick={clearFilters}>
+                      清除筛选
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
           </Card>
+
+          {purchases.length === 0 ? (
+            <Card>
+              <EmptyState
+                type="purchases"
+                title="暂无购书记录"
+                description={
+                  filters.search || filters.memberId
+                    ? '没有符合条件的购书记录，请尝试调整筛选条件'
+                    : '还没有任何购书记录'
+                }
+                action={
+                  <Button onClick={openCreateForm}>
+                    <Plus className="w-4 h-4" />
+                    添加第一条记录
+                  </Button>
+                }
+              />
+            </Card>
+          ) : (
+            <>
+              <Card>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-stone-50">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">
+                          购买时间
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">
+                          会员
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">
+                          书籍
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">
+                          数量
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">
+                          金额
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-stone-500 uppercase tracking-wider">
+                          积分奖励
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100">
+                      {purchases.map((purchase) => (
+                        <tr key={purchase.id} className="hover:bg-stone-50">
+                          <td className="px-4 py-4 whitespace-nowrap text-sm text-stone-500">
+                            {dayjs(purchase.purchase_date).format('YYYY-MM-DD HH:mm')}
+                          </td>
+                          <td className="px-4 py-4 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <Users className="w-4 h-4 text-stone-400" />
+                              <span className="text-sm text-stone-900">
+                                {purchase.member_name || '未知会员'}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <BookOpen className="w-4 h-4 text-stone-400" />
+                              <span className="text-sm text-stone-900">
+                                {purchase.first_book_title || (purchase.books && purchase.books[0]?.book_title) || '未知书籍'}
+                              </span>
+                              {purchase.books && purchase.books.length > 1 && (
+                                <span className="text-xs text-stone-400">等 {purchase.books.length} 本</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 whitespace-nowrap">
+                            <span className="text-sm text-stone-900">{purchase.total_quantity || 1} 本</span>
+                          </td>
+                          <td className="px-4 py-4 whitespace-nowrap">
+                            <div className="flex items-center gap-1">
+                              <DollarSign className="w-4 h-4 text-green-500" />
+                              <span className="text-sm font-medium text-green-700">
+                                ¥{typeof purchase.total_amount === 'number' ? purchase.total_amount.toFixed(2) : (purchase.total_amount || '0.00')}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 whitespace-nowrap">
+                            <Badge className="bg-amber-100 text-amber-800">
+                              +{purchase.points_awarded || 0} 积分
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {totalPages > 1 && (
+                  <div className="px-4 py-3 border-t border-stone-100">
+                    <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+                  </div>
+                )}
+              </Card>
+            </>
+          )}
         </>
       )}
 

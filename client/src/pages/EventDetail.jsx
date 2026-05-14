@@ -171,8 +171,9 @@ export default function EventDetail() {
     setActionLoading(true);
     setError('');
     try {
-      await registrationApi.cancel(registrationId, '管理员取消');
-      setSuccess('取消成功');
+      const result = await registrationApi.cancel(registrationId, '管理员取消');
+      const message = result?.message || '取消成功';
+      setSuccess(message);
       setCancelModal(null);
       loadEvent();
     } catch (err) {
@@ -186,8 +187,9 @@ export default function EventDetail() {
     setActionLoading(true);
     setError('');
     try {
-      await registrationApi.checkin(registrationId);
-      setSuccess('签到成功');
+      const result = await registrationApi.checkin(registrationId);
+      const message = result?.message || '签到成功';
+      setSuccess(message);
       setShowCheckinModal(false);
       setCheckinSearch('');
       loadEvent();

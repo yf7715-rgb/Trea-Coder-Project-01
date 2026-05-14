@@ -90,8 +90,9 @@ export default function MyEvents() {
     if (!cancelConfirm) return;
     setActionLoading(true);
     try {
-      await registrationApi.cancel(cancelConfirm.id, cancelReason);
-      setSuccess('报名已取消');
+      const result = await registrationApi.cancel(cancelConfirm.id, cancelReason);
+      const message = result?.message || '报名已取消';
+      setSuccess(message);
       setCancelConfirm(null);
       setCancelReason('');
       loadRegistrations();
@@ -173,6 +174,8 @@ export default function MyEvents() {
     );
   }
 
+  const hasError = error && !loading && registrations.length === 0;
+
   return (
     <Layout>
       <PageHeader
@@ -180,125 +183,143 @@ export default function MyEvents() {
         description="查看我报名的活动，进行取消和提交反馈"
       />
 
-      {success && <Alert variant="success" className="mb-4">{success}</Alert>}
-      {error && <Alert variant="error" className="mb-4">{error}</Alert>}
+      {!hasError && success && <Alert variant="success" className="mb-4">{success}</Alert>}
+      {!hasError && error && <Alert variant="error" className="mb-4">{error}</Alert>}
 
-      <Card className="mb-6">
-        <div className="p-4">
-          <div className="flex flex-wrap gap-2">
-            {TAB_OPTIONS.map((tab) => (
-              <Button
-                key={tab.value}
-                variant={activeTab === tab.value ? 'primary' : 'ghost'}
-                onClick={() => setActiveTab(tab.value)}
-              >
-                {tab.label}
-              </Button>
-            ))}
-            <Button
-              variant="ghost"
-              onClick={loadRegistrations}
-              disabled={loading}
-              className="ml-auto"
-            >
+      {hasError ? (
+        <Card>
+          <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
+            <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mb-4">
+              <AlertCircle className="w-8 h-8 text-red-400" />
+            </div>
+            <h3 className="text-lg font-medium text-stone-900 mb-2">加载失败</h3>
+            <p className="text-sm text-stone-500 max-w-sm mb-6">{error}</p>
+            <Button onClick={loadRegistrations} loading={loading}>
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-              刷新
+              重新加载
             </Button>
           </div>
-        </div>
-      </Card>
-
-      {registrations.length === 0 ? (
-        <Card>
-          <EmptyState
-            type="events"
-            title="暂无活动"
-            description={
-              activeTab === 'all'
-                ? '您还没有报名任何活动'
-                : `在"${TAB_OPTIONS.find(t => t.value === activeTab)?.label}"分类中暂无活动`
-            }
-            action={
-              <Button onClick={() => navigate('/events')}>
-                <Calendar className="w-4 h-4" />
-                浏览活动
-              </Button>
-            }
-          />
         </Card>
       ) : (
-        <div className="space-y-4">
-          {registrations.map((reg) => (
-            <Card key={reg.id} hover>
-              <div className="p-6">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3 className="text-lg font-semibold text-stone-900">
-                        {reg.event_title}
-                      </h3>
-                      <Badge className={EVENT_TYPE_COLORS[reg.event_type] || 'bg-gray-100 text-gray-800'}>
-                        {reg.event_type}
-                      </Badge>
-                      {getRegistrationStatusBadge(reg)}
-                    </div>
+        <>
+          <Card className="mb-6">
+            <div className="p-4">
+              <div className="flex flex-wrap gap-2">
+                {TAB_OPTIONS.map((tab) => (
+                  <Button
+                    key={tab.value}
+                    variant={activeTab === tab.value ? 'primary' : 'ghost'}
+                    onClick={() => setActiveTab(tab.value)}
+                  >
+                    {tab.label}
+                  </Button>
+                ))}
+                <Button
+                  variant="ghost"
+                  onClick={loadRegistrations}
+                  disabled={loading}
+                  className="ml-auto"
+                >
+                  <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                  刷新
+                </Button>
+              </div>
+            </div>
+          </Card>
 
-                    <div className="flex flex-wrap items-center gap-4 text-sm text-stone-500 mt-2">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-4 h-4" />
-                        {dayjs(reg.event_start_time).format('YYYY-MM-DD HH:mm')}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MapPin className="w-4 h-4" />
-                        {reg.event_location}
-                      </span>
-                      {reg.event_capacity && (
-                        <span className="flex items-center gap-1">
-                          <Users className="w-4 h-4" />
-                          名额: {reg.event_capacity}
-                        </span>
-                      )}
-                    </div>
+          {registrations.length === 0 ? (
+            <Card>
+              <EmptyState
+                type="events"
+                title="暂无活动"
+                description={
+                  activeTab === 'all'
+                    ? '您还没有报名任何活动'
+                    : `在"${TAB_OPTIONS.find(t => t.value === activeTab)?.label}"分类中暂无活动`
+                }
+                action={
+                  <Button onClick={() => navigate('/events')}>
+                    <Calendar className="w-4 h-4" />
+                    浏览活动
+                  </Button>
+                }
+              />
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {registrations.map((reg) => (
+                <Card key={reg.id} hover>
+                  <div className="p-6">
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <h3 className="text-lg font-semibold text-stone-900">
+                            {reg.event_title}
+                          </h3>
+                          <Badge className={EVENT_TYPE_COLORS[reg.event_type] || 'bg-gray-100 text-gray-800'}>
+                            {reg.event_type}
+                          </Badge>
+                          {getRegistrationStatusBadge(reg)}
+                        </div>
 
-                    {reg.feedback_rating !== undefined && reg.feedback_rating !== null && (
-                      <div className="mt-3 flex items-center gap-2">
-                        <span className="text-sm text-stone-500">我的评分:</span>
-                        {renderStars(reg.feedback_rating)}
-                        {reg.feedback_comment && (
-                          <span className="text-sm text-stone-400">| {reg.feedback_comment}</span>
+                        <div className="flex flex-wrap items-center gap-4 text-sm text-stone-500 mt-2">
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-4 h-4" />
+                            {dayjs(reg.event_start_time).format('YYYY-MM-DD HH:mm')}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <MapPin className="w-4 h-4" />
+                            {reg.event_location}
+                          </span>
+                          {reg.event_capacity && (
+                            <span className="flex items-center gap-1">
+                              <Users className="w-4 h-4" />
+                              名额: {reg.event_capacity}
+                            </span>
+                          )}
+                        </div>
+
+                        {reg.feedback_rating !== undefined && reg.feedback_rating !== null && (
+                          <div className="mt-3 flex items-center gap-2">
+                            <span className="text-sm text-stone-500">我的评分:</span>
+                            {renderStars(reg.feedback_rating)}
+                            {reg.feedback_comment && (
+                              <span className="text-sm text-stone-400">| {reg.feedback_comment}</span>
+                            )}
+                          </div>
                         )}
                       </div>
-                    )}
-                  </div>
 
-                  <div className="flex items-center gap-2 ml-4">
-                    {(reg.status === 'registered' || reg.status === 'waitlisted' || reg.status === 'confirmed') && (
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() => setCancelConfirm(reg)}
-                        disabled={actionLoading}
-                      >
-                        取消报名
-                      </Button>
-                    )}
+                      <div className="flex items-center gap-2 ml-4">
+                        {(reg.status === 'registered' || reg.status === 'waitlisted' || reg.status === 'confirmed') && (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            onClick={() => setCancelConfirm(reg)}
+                            disabled={actionLoading}
+                          >
+                            取消报名
+                          </Button>
+                        )}
 
-                    {reg.status === 'checked_in' && !reg.feedback_rating && (
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => openFeedbackModal(reg)}
-                      >
-                        <MessageSquare className="w-4 h-4" />
-                        提交反馈
-                      </Button>
-                    )}
+                        {reg.status === 'checked_in' && !reg.feedback_rating && (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => openFeedbackModal(reg)}
+                          >
+                            <MessageSquare className="w-4 h-4" />
+                            提交反馈
+                          </Button>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <Modal
