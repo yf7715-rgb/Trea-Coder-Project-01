@@ -30,6 +30,7 @@ import {
   PlayCircleOutlined,
   CheckCircleOutlined,
   StepForwardOutlined,
+  CloseCircleOutlined,
 } from '@ant-design/icons';
 import AppLayout from '@/components/AppLayout';
 import dayjs from 'dayjs';
@@ -246,7 +247,7 @@ export default function WorkOrdersPage() {
   };
 
   const getAvailableActions = (record: WorkOrder) => {
-    const actions: Array<{ key: string; label: string; icon: React.ReactNode }> = [];
+    const actions: Array<{ key: string; label: string; icon: React.ReactNode; danger?: boolean }> = [];
     if (record.status === WorkOrderStatus.PENDING && maintenanceUsers.length > 0) {
       actions.push({ key: 'assign', label: '分配', icon: null });
     }
@@ -256,6 +257,10 @@ export default function WorkOrdersPage() {
     if (record.status === WorkOrderStatus.IN_PROGRESS) {
       actions.push({ key: 'progress', label: '上报进度', icon: <StepForwardOutlined /> });
       actions.push({ key: 'complete', label: '完成维修', icon: <CheckCircleOutlined /> });
+    }
+    if (record.status === WorkOrderStatus.COMPLETED) {
+      actions.push({ key: 'accept', label: '验收通过', icon: <CheckCircleOutlined /> });
+      actions.push({ key: 'reject', label: '验收驳回', icon: <CloseCircleOutlined />, danger: true });
     }
     return actions;
   };
@@ -369,6 +374,7 @@ export default function WorkOrdersPage() {
                   type="link"
                   size="small"
                   icon={action.icon}
+                  danger={action.danger}
                   onClick={() => {
                     if (action.key === 'progress') {
                       setSelectedOrder(record);
@@ -379,6 +385,40 @@ export default function WorkOrdersPage() {
                         title: '确认完成维修？',
                         content: '提交后将进入验收环节',
                         onOk: () => handleAction(record.id, 'complete'),
+                      });
+                    } else if (action.key === 'accept') {
+                      Modal.confirm({
+                        title: '确认验收通过？',
+                        content: (
+                          <Form layout="vertical">
+                            <Form.Item name="remark" label="验收意见">
+                              <TextArea rows={2} placeholder="请输入验收意见（可选）" id={`accept-remark-${record.id}`} />
+                            </Form.Item>
+                          </Form>
+                        ),
+                        onOk: async () => {
+                          const remark = (document.getElementById(`accept-remark-${record.id}`) as HTMLTextAreaElement)?.value || '';
+                          await handleAction(record.id, 'accept', { result: 'PASS', remark });
+                        },
+                      });
+                    } else if (action.key === 'reject') {
+                      Modal.confirm({
+                        title: '确认验收驳回？',
+                        content: (
+                          <Form layout="vertical">
+                            <Form.Item name="remark" label="驳回原因" rules={[{ required: true, message: '请输入驳回原因' }]}>
+                              <TextArea rows={2} placeholder="请输入驳回原因" id={`reject-remark-${record.id}`} />
+                            </Form.Item>
+                          </Form>
+                        ),
+                        onOk: async () => {
+                          const remark = (document.getElementById(`reject-remark-${record.id}`) as HTMLTextAreaElement)?.value || '';
+                          if (!remark) {
+                            message.error('请输入驳回原因');
+                            return Promise.reject();
+                          }
+                          await handleAction(record.id, 'reject', { result: 'REJECT', remark });
+                        },
                       });
                     } else {
                       handleAction(record.id, action.key);

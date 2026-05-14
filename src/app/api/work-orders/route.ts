@@ -14,6 +14,7 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status') || '';
     const priority = searchParams.get('priority') || '';
     const defectId = searchParams.get('defectId') || '';
+    const keyword = searchParams.get('keyword') || '';
     const mine = searchParams.get('mine') === 'true';
 
     const where: Record<string, unknown> = {};
@@ -21,6 +22,31 @@ export async function GET(request: NextRequest) {
     if (priority) where.priority = priority;
     if (defectId) where.defectId = defectId;
     if (mine && auth.user) where.assignedToId = auth.user.userId;
+
+    if (keyword) {
+      where.OR = [
+        { orderCode: { contains: keyword } },
+        { description: { contains: keyword } },
+        {
+          defect: {
+            is: {
+              OR: [
+                { defectCode: { contains: keyword } },
+                { locationDetail: { contains: keyword } },
+                { description: { contains: keyword } },
+              ],
+            },
+          },
+        },
+        {
+          assignedTo: {
+            is: {
+              name: { contains: keyword },
+            },
+          },
+        },
+      ];
+    }
 
     const [total, workOrders] = await prisma.$transaction([
       prisma.workOrder.count({ where }),

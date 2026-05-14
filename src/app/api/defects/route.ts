@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
     const riskLevel = searchParams.get('riskLevel') || '';
     const defectType = searchParams.get('defectType') || '';
     const roadId = searchParams.get('roadId') || '';
+    const keyword = searchParams.get('keyword') || '';
     const mine = searchParams.get('mine') === 'true';
 
     const where: Record<string, unknown> = {};
@@ -23,6 +24,32 @@ export async function GET(request: NextRequest) {
     if (defectType) where.defectType = defectType;
     if (roadId) where.roadId = roadId;
     if (mine && auth.user) where.reporterId = auth.user.userId;
+
+    if (keyword) {
+      where.OR = [
+        { defectCode: { contains: keyword } },
+        { locationDetail: { contains: keyword } },
+        { description: { contains: keyword } },
+        {
+          road: {
+            is: {
+              OR: [
+                { roadCode: { contains: keyword } },
+                { roadName: { contains: keyword } },
+                { district: { contains: keyword } },
+              ],
+            },
+          },
+        },
+        {
+          reporter: {
+            is: {
+              name: { contains: keyword },
+            },
+          },
+        },
+      ];
+    }
 
     const [total, defects] = await prisma.$transaction([
       prisma.defect.count({ where }),
