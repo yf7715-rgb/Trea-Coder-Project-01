@@ -295,13 +295,13 @@
       "priority": "medium",
       "title": "衣柜门滑轨损坏",
       "description": "203房衣柜推拉门滑轨损坏，开门不畅",
-      "status": "completed",
+      "status": "closed",
       "assignedTo": "user-005",
       "assignedName": "钱工",
       "createdAt": "2026-05-12T01:24:40.580Z",
       "dueTime": "2026-05-15T01:24:40.580Z",
       "completedAt": "2026-05-13T01:24:40.580Z",
-      "closedAt": null,
+      "closedAt": "2026-05-14T02:19:24.689Z",
       "isUrgent": false,
       "estimatedTime": 60,
       "actualTime": 45,
@@ -540,37 +540,9 @@
       "fromOutOfService": false,
       "toOutOfService": false,
       "createdAt": "2026-05-14T02:18:18.901Z"
-    },
-    {
-      "id": "history-e133b781-441c-4bec-9dc8-61bcb0ceb085",
-      "roomId": "room-203",
-      "roomNumber": "203",
-      "fromStatus": "clean",
-      "toStatus": "clean",
-      "changedBy": "user-003",
-      "changedByName": "王主管",
-      "reason": "复查通过，房间已清洁",
-      "isOutOfServiceChange": false,
-      "fromOutOfService": false,
-      "toOutOfService": false,
-      "createdAt": "2026-05-14T02:19:24.689Z"
     }
   ],
   "inspections": [
-    {
-      "id": "inspect-27739c98-b186-40c6-b318-c5458e45bbe2",
-      "ticketId": "ticket-003",
-      "ticketNumber": "T20260514002",
-      "roomId": "room-203",
-      "roomNumber": "203",
-      "inspectorId": "user-003",
-      "inspectorName": "王主管",
-      "inspectorRole": "housekeeping",
-      "result": "passed",
-      "comment": "",
-      "roomRestored": false,
-      "createdAt": "2026-05-14T02:18:18.901Z"
-    },
     {
       "id": "inspect-7a065251-1174-45dd-8d83-645a0a6efe85",
       "ticketId": "ticket-003",
@@ -581,7 +553,7 @@
       "inspectorName": "王主管",
       "inspectorRole": "housekeeping",
       "result": "passed",
-      "comment": "测试复查通过",
+      "comment": "检查确认衣柜门推拉顺畅，维修质量合格",
       "roomRestored": false,
       "createdAt": "2026-05-14T02:19:24.689Z"
     }
