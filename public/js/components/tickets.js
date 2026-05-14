@@ -383,6 +383,18 @@ function renderTicketDetailContent(ticket, maintenance, evaluation, inspections,
         <span class="detail-label">房间</span>
         <span class="detail-value">${ticket.roomNumber}房 ${room ? `(${room.typeName})` : ''}</span>
       </div>
+      ${room ? `
+        <div class="detail-row">
+          <span class="detail-label">房间状态</span>
+          <span class="badge room-${room.status}">${Utils.getRoomStatusName(room.status)}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">使用状态</span>
+          <span class="badge ${room.isOutOfService ? 'badge-danger' : 'badge-success'}">
+            ${room.isOutOfService ? '已停用' : '正常使用'}
+          </span>
+        </div>
+      ` : ''}
       <div class="detail-row">
         <span class="detail-label">状态</span>
         <span class="badge ticket-${ticket.status}">${Utils.getStatusName(ticket.status)}</span>

@@ -81,6 +81,17 @@ const Utils = {
     return statuses[status] || status;
   },
 
+  getRoomStatusName(status) {
+    const statuses = {
+      clean: '干净房',
+      occupied: '住客房',
+      dirty: '脏房',
+      inspection: '待复查',
+      cleaning: '清洁中'
+    };
+    return statuses[status] || status;
+  },
+
   getPriorityName(priority) {
     const priorities = {
       urgent: '紧急',
