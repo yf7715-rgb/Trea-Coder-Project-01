@@ -1039,7 +1039,7 @@ const PlanReview = {
                 </div>
 
                 <div class="form-group">
-                    <label class="-form-label">复核决议（用逗号分隔）</label>
+                    <label class="form-label">复核决议（用逗号分隔）</label>
                     <input type="text" class="form-input" id="formDecisions" value="${(review?.decisions || []).join(', ')}" placeholder="例如：维持现有计划, 下次复核时间调整">
                 </div>
 

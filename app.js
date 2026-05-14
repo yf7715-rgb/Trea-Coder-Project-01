@@ -32,9 +32,14 @@ const App = {
                 ${Navigation.renderSidebar()}
                 <main class="main-content">
                     <header class="topbar">
-                        <div>
-                            <div class="page-title" id="pageTitle">工作台</div>
-                            <div class="page-subtitle" id="pageSubtitle">养老机构照护管理系统</div>
+                        <div style="display: flex; align-items: center; gap: var(--space-3);">
+                            <button class="btn btn-ghost btn-icon sidebar-toggle" title="菜单">
+                                ${CommonComponents.getIcon('menu')}
+                            </button>
+                            <div>
+                                <div class="page-title" id="pageTitle">工作台</div>
+                                <div class="page-subtitle" id="pageSubtitle">养老机构照护管理系统</div>
+                            </div>
                         </div>
                         <div class="topbar-actions">
                             <button class="btn btn-ghost btn-icon" title="通知">
@@ -49,6 +54,22 @@ const App = {
         `;
 
         Navigation.bindSidebarEvents();
+        this.bindSidebarToggle();
+    },
+
+    bindSidebarToggle() {
+        const toggleBtn = document.querySelector('.sidebar-toggle');
+        const sidebar = document.getElementById('sidebar');
+        
+        toggleBtn?.addEventListener('click', () => {
+            sidebar?.classList.toggle('open');
+        });
+
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                sidebar?.classList.remove('open');
+            });
+        });
     },
 
     async navigateTo(pageName) {
