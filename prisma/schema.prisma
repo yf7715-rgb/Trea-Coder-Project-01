@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  password  String
+  name      String
+  role      String
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  inspections          Inspection[]
+  reportedDefects      Defect[]         @relation("ReportedBy")
+  assignedWorkOrders   WorkOrder[]      @relation("AssignedTo")
+  createdWorkOrders    WorkOrder[]      @relation("CreatedBy")
+  acceptanceRecords    Acceptance[]
+  auditLogs            AuditLog[]
+
+  @@map("users")
+}
+
+model Road {
+  id          String   @id @default(cuid())
+  roadCode    String   @unique
+  roadName    String
+  roadType    String
+  startPoint  String
+  endPoint    String
+  length      Float
+  width       Float?
+  lanes       Int?
+  district    String
+  lastMaintenance DateTime?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  inspections Inspection[]
+  defects     Defect[]
+
+  @@map("roads")
+}
+
+model Inspection {
+  id           String   @id @default(cuid())
+  planName     String
+  roadId       String
+  inspectorId  String
+  planDate     DateTime
+  actualStart  DateTime?
+  actualEnd    DateTime?
+  status       String   @default("PENDING")
+  weather      String?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  road      Road     @relation(fields: [roadId], references: [id])
+  inspector User     @relation(fields: [inspectorId], references: [id])
+  defects   Defect[]
+
+  @@map("inspections")
+}
+
+model Defect {
+  id              String   @id @default(cuid())
+  defectCode      String   @unique
+  roadId          String
+  inspectionId    String?
+  reporterId      String
+  defectType      String
+  locationDetail  String
+  latitude        Float?
+  longitude       Float?
+  riskLevel       String
+  description     String
+  photos          String?
+  status          String   @default("REPORTED")
+  reportedAt      DateTime @default(now())
+  confirmedAt     DateTime?
+  closedAt        DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  road        Road       @relation(fields: [roadId], references: [id])
+  inspection  Inspection? @relation(fields: [inspectionId], references: [id])
+  reporter    User       @relation("ReportedBy", fields: [reporterId], references: [id])
+  workOrders  WorkOrder[]
+  history     DefectHistory[]
+
+  @@map("defects")
+}
+
+model DefectHistory {
+  id         String   @id @default(cuid())
+  defectId   String
+  action     String
+  actorName  String
+  actorRole  String
+  fromStatus String?
+  toStatus   String?
+  remark     String?
+  createdAt  DateTime @default(now())
+  
+  defect Defect @relation(fields: [defectId], references: [id])
+
+  @@map("defect_histories")
+}
+
+model WorkOrder {
+  id               String   @id @default(cuid())
+  orderCode        String   @unique
+  defectId         String
+  assignedToId     String?
+  createdById      String
+  priority         String
+  description      String
+  roadClosureImpact String  @default("NONE")
+  closureStart     DateTime?
+  closureEnd       DateTime?
+  estimatedManHours Int?
+  materials        String?
+  status           String   @default("PENDING")
+  assignedAt       DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  
+  defect     Defect     @relation(fields: [defectId], references: [id])
+  assignedTo User?      @relation("AssignedTo", fields: [assignedToId], references: [id])
+  createdBy  User       @relation("CreatedBy", fields: [createdById], references: [id])
+  acceptance Acceptance?
+  progress   WorkProgress[]
+
+  @@map("work_orders")
+}
+
+model WorkProgress {
+  id          String   @id @default(cuid())
+  workOrderId String
+  progress    Int
+  description String?
+  photos      String?
+  createdAt   DateTime @default(now())
+  
+  workOrder WorkOrder @relation(fields: [workOrderId], references: [id])
+
+  @@map("work_progress")
+}
+
+model Acceptance {
+  id            String   @id @default(cuid())
+  workOrderId   String   @unique
+  inspectorId   String
+  result        String
+  remark        String?
+  photos        String?
+  acceptedAt    DateTime @default(now())
+  
+  workOrder WorkOrder @relation(fields: [workOrderId], references: [id])
+  inspector User      @relation(fields: [inspectorId], references: [id])
+
+  @@map("acceptances")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  targetType String
+  targetId   String?
+  details    String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("audit_logs")
+}
