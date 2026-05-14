@@ -49,6 +49,7 @@ import {
   WORK_ORDER_PRIORITY_COLORS,
 } from '@/constants';
 import { DefectStatus, RiskLevel } from '@/types';
+import { useRefreshListener } from '@/hooks/useRefresh';
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -112,6 +113,12 @@ export default function DefectsPage() {
     fetchOptions();
     fetchData();
   }, [page, filters]);
+
+  useRefreshListener(`defect:${viewingItem?.id || ''}`, () => {
+    if (viewingItem) {
+      handleView(viewingItem.id);
+    }
+  });
 
   const fetchOptions = async () => {
     try {

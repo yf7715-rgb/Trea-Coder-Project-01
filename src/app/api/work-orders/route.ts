@@ -55,7 +55,19 @@ export async function GET(request: NextRequest) {
         skip: (page - 1) * pageSize,
         take: pageSize,
         orderBy: { createdAt: 'desc' },
-        include: {
+        select: {
+          id: true,
+          orderCode: true,
+          description: true,
+          priority: true,
+          status: true,
+          roadClosureImpact: true,
+          estimatedDuration: true,
+          createdAt: true,
+          assignedAt: true,
+          startedAt: true,
+          completedAt: true,
+          defectId: true,
           defect: {
             select: {
               defectCode: true,

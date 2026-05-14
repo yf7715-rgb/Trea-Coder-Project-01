@@ -45,6 +45,7 @@ import {
   RISK_LEVEL_COLORS,
 } from '@/constants';
 import { WorkOrderStatus, DefectStatus } from '@/types';
+import { emitRefresh } from '@/hooks/useRefresh';
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -219,7 +220,7 @@ export default function WorkOrdersPage() {
     }
   };
 
-  const handleAction = async (id: string, action: string, extraData?: any) => {
+  const handleAction = async (id: string, action: string, extraData?: any, defectId?: string) => {
     const response = await fetch(`/api/work-orders/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -230,6 +231,9 @@ export default function WorkOrdersPage() {
       fetchData();
       if (viewingItem && viewingItem.id === id) {
         handleView(id);
+      }
+      if (defectId && (action === 'accept' || action === 'reject')) {
+        emitRefresh(`defect:${defectId}`);
       }
       return true;
     } else {
@@ -399,7 +403,7 @@ export default function WorkOrdersPage() {
                         ),
                         onOk: async () => {
                           const remark = (document.getElementById(`accept-remark-${record.id}`) as HTMLTextAreaElement)?.value || '';
-                          await handleAction(record.id, 'accept', { result: 'PASS', remark });
+                          await handleAction(record.id, 'accept', { result: 'PASS', remark }, record.defectId);
                         },
                       });
                     } else if (action.key === 'reject') {
@@ -418,7 +422,7 @@ export default function WorkOrdersPage() {
                             message.error('请输入驳回原因');
                             return Promise.reject();
                           }
-                          await handleAction(record.id, 'reject', { result: 'REJECT', remark });
+                          await handleAction(record.id, 'reject', { result: 'REJECT', remark }, record.defectId);
                         },
                       });
                     } else {
