@@ -30,6 +30,7 @@ const App = {
         app.innerHTML = `
             <div class="main-layout">
                 ${Navigation.renderSidebar()}
+                <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
                 <main class="main-content">
                     <header class="topbar">
                         <div style="display: flex; align-items: center; gap: var(--space-3);">
@@ -60,15 +61,31 @@ const App = {
     bindSidebarToggle() {
         const toggleBtn = document.querySelector('.sidebar-toggle');
         const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('sidebarBackdrop');
         
-        toggleBtn?.addEventListener('click', () => {
-            sidebar?.classList.toggle('open');
-        });
+        const openSidebar = () => {
+            sidebar?.classList.add('open');
+            backdrop?.classList.add('open');
+        };
+        
+        const closeSidebar = () => {
+            sidebar?.classList.remove('open');
+            backdrop?.classList.remove('open');
+        };
+        
+        const toggleSidebar = () => {
+            if (sidebar?.classList.contains('open')) {
+                closeSidebar();
+            } else {
+                openSidebar();
+            }
+        };
+        
+        toggleBtn?.addEventListener('click', toggleSidebar);
+        backdrop?.addEventListener('click', closeSidebar);
 
         document.querySelectorAll('.nav-item').forEach(item => {
-            item.addEventListener('click', () => {
-                sidebar?.classList.remove('open');
-            });
+            item.addEventListener('click', closeSidebar);
         });
     },
 
