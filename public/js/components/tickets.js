@@ -317,7 +317,7 @@ async function openTicketDetail(ticketId) {
 }
 
 function renderTicketDetailPanel() {
-  const { ticket, maintenance, evaluation, room } = selectedTicket;
+  const { ticket, maintenance, evaluation, room, inspections } = selectedTicket;
 
   const content = `
     <div class="modal-overlay" style="display: flex; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 300;">
@@ -327,7 +327,7 @@ function renderTicketDetailPanel() {
           <button class="detail-panel-close" data-close-ticket-detail>✕</button>
         </div>
         <div class="detail-panel-body" style="flex: 1; overflow-y: auto;">
-          ${renderTicketDetailContent(ticket, maintenance, evaluation, room)}
+          ${renderTicketDetailContent(ticket, maintenance, evaluation, inspections, room)}
         </div>
         <div class="detail-panel-footer">
           ${ticket.status === 'pending' && Store.canAssignTicket() ? `
@@ -371,7 +371,7 @@ function renderTicketDetailPanel() {
   bindTicketDetailEvents(ticket);
 }
 
-function renderTicketDetailContent(ticket, maintenance, evaluation, room) {
+function renderTicketDetailContent(ticket, maintenance, evaluation, inspections, room) {
   return `
     <div class="detail-section">
       <h4 class="detail-section-title">基本信息</h4>
@@ -462,6 +462,33 @@ function renderTicketDetailContent(ticket, maintenance, evaluation, room) {
             </div>
           </div>
         ` : ''}
+      </div>
+    ` : ''}
+
+    ${inspections && inspections.length > 0 ? `
+      <div class="detail-section">
+        <h4 class="detail-section-title">复查记录</h4>
+        ${inspections.map(inspection => `
+          <div class="comment-item" style="border-left: 4px solid ${inspection.result === 'passed' ? 'var(--success)' : 'var(--danger)'}; margin-bottom: 0.75rem;">
+            <div class="comment-header">
+              <span class="comment-author">
+                ${Utils.escapeHtml(inspection.inspectorName)}
+                <span class="badge ${inspection.result === 'passed' ? 'badge-success' : 'badge-danger'}" style="margin-left: 0.5rem; font-size: 0.65rem;">
+                  ${inspection.result === 'passed' ? '复查通过' : '复查失败'}
+                </span>
+              </span>
+              <span class="comment-time">${Utils.formatDate(inspection.createdAt)}</span>
+            </div>
+            ${inspection.comment ? `
+              <div class="comment-content">${Utils.escapeHtml(inspection.comment)}</div>
+            ` : ''}
+            ${inspection.roomRestored ? `
+              <div style="font-size: 0.75rem; color: var(--success); margin-top: 0.25rem;">
+                ✓ 房间已恢复使用
+              </div>
+            ` : ''}
+          </div>
+        `).join('')}
       </div>
     ` : ''}
 

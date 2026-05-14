@@ -335,6 +335,7 @@ app.get('/api/tickets/:id', ensureAuth, (req, res) => {
   const maintenance = data.maintenance.find(m => m.ticketId === ticket.id);
   const evaluation = data.evaluations.find(e => e.ticketId === ticket.id);
   const room = data.rooms.find(r => r.id === ticket.roomId);
+  const inspections = (data.inspections || []).filter(i => i.ticketId === ticket.id);
   
   res.json(success({
     ticket: {
@@ -343,6 +344,7 @@ app.get('/api/tickets/:id', ensureAuth, (req, res) => {
     },
     maintenance,
     evaluation,
+    inspections,
     room
   }));
 });
@@ -583,8 +585,20 @@ app.post('/api/tickets/:id/inspect/pass', ensureAuth, requireRoles([ROLES.MANAGE
   
   const ticket = data.tickets[ticketIndex];
   
+  if (ticket.status === 'closed') {
+    return res.status(400).json(error('该工单已关闭，无法重复复查'));
+  }
+  
   if (ticket.status !== 'completed') {
     return res.status(400).json(error('只有已完成的工单才能复查通过'));
+  }
+  
+  const existingPassedInspection = (data.inspections || []).find(
+    i => i.ticketId === ticket.id && i.result === 'passed'
+  );
+  
+  if (existingPassedInspection) {
+    return res.status(400).json(error('该工单已通过复查，无法重复操作'));
   }
   
   const roomIndex = data.rooms.findIndex(r => r.id === ticket.roomId);
@@ -645,12 +659,15 @@ app.post('/api/tickets/:id/inspect/pass', ensureAuth, requireRoles([ROLES.MANAGE
   if (!data.inspections) data.inspections = [];
   data.inspections.push(inspection);
   
+  data.tickets[ticketIndex].status = TICKET_STATUS.CLOSED;
+  data.tickets[ticketIndex].closedAt = getNow();
+  
   saveData(data);
   res.json(success({ 
     ticket: data.tickets[ticketIndex], 
     inspection,
     roomRestored 
-  }, roomRestored ? '复查通过，房间已恢复使用' : '复查通过'));
+  }, roomRestored ? '复查通过，工单已关闭，房间已恢复使用' : '复查通过，工单已关闭'));
 });
 
 app.post('/api/tickets/:id/inspect/fail', ensureAuth, requireRoles([ROLES.MANAGER, ROLES.HOUSEKEEPING]), (req, res) => {
@@ -669,8 +686,20 @@ app.post('/api/tickets/:id/inspect/fail', ensureAuth, requireRoles([ROLES.MANAGE
   
   const ticket = data.tickets[ticketIndex];
   
+  if (ticket.status === 'closed') {
+    return res.status(400).json(error('该工单已关闭，无法复查失败'));
+  }
+  
   if (ticket.status !== 'completed') {
     return res.status(400).json(error('只有已完成的工单才能复查失败'));
+  }
+  
+  const existingPassedInspection = (data.inspections || []).find(
+    i => i.ticketId === ticket.id && i.result === 'passed'
+  );
+  
+  if (existingPassedInspection) {
+    return res.status(400).json(error('该工单已通过复查，无法再标记为失败'));
   }
   
   data.tickets[ticketIndex].status = TICKET_STATUS.IN_PROGRESS;
