@@ -119,15 +119,21 @@ export default function Purchases() {
     setFormError('');
 
     try {
-      const data = {
-        member_id: formData.memberId,
-        book_id: formData.bookId,
+      const result = await purchaseApi.create({
+        memberId: formData.memberId,
+        bookId: formData.bookId,
         quantity: parseInt(formData.quantity) || 1,
         price: formData.price ? parseFloat(formData.price) : null,
-      };
+      });
 
-      await purchaseApi.create(data);
-      setSuccess('购书记录已创建');
+      if (result.data && result.data.pointsAwarded > 0) {
+        setSuccess(
+          `购书记录已创建，积分 +${result.data.pointsAwarded}（${result.data.oldPoints || 0} → ${result.data.newPoints || 0}）`
+        );
+      } else {
+        setSuccess('购书记录已创建');
+      }
+
       setShowCreateForm(false);
       loadPurchases();
       setTimeout(() => setSuccess(''), 3000);
@@ -285,18 +291,21 @@ export default function Purchases() {
                         <div className="flex items-center gap-2">
                           <BookOpen className="w-4 h-4 text-stone-400" />
                           <span className="text-sm text-stone-900">
-                            {purchase.book_title || '未知书籍'}
+                            {purchase.first_book_title || (purchase.books && purchase.books[0]?.book_title) || '未知书籍'}
                           </span>
+                          {purchase.books && purchase.books.length > 1 && (
+                            <span className="text-xs text-stone-400">等 {purchase.books.length} 本</span>
+                          )}
                         </div>
                       </td>
                       <td className="px-4 py-4 whitespace-nowrap">
-                        <span className="text-sm text-stone-900">{purchase.quantity} 本</span>
+                        <span className="text-sm text-stone-900">{purchase.total_quantity || 1} 本</span>
                       </td>
                       <td className="px-4 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-1">
                           <DollarSign className="w-4 h-4 text-green-500" />
                           <span className="text-sm font-medium text-green-700">
-                            ¥{purchase.total_price || '0.00'}
+                            ¥{typeof purchase.total_amount === 'number' ? purchase.total_amount.toFixed(2) : (purchase.total_amount || '0.00')}
                           </span>
                         </div>
                       </td>

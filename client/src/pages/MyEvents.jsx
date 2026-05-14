@@ -97,13 +97,21 @@ export default function MyEvents() {
     e.preventDefault();
     setActionLoading(true);
     try {
-      await feedbackApi.create({
-        event_id: feedbackModal.event_id,
-        member_id: member?.id,
+      const result = await feedbackApi.create({
+        eventId: feedbackModal.event_id,
+        memberId: member?.id,
         rating: feedbackForm.rating,
         comment: feedbackForm.comment,
       });
-      setSuccess('感谢您的反馈！');
+
+      if (result.data && result.data.pointsAwarded > 0) {
+        setSuccess(
+          `感谢您的反馈！积分 +${result.data.pointsAwarded}（${result.data.oldPoints || 0} → ${result.data.newPoints || 0}）`
+        );
+      } else {
+        setSuccess('感谢您的反馈！');
+      }
+
       setFeedbackModal(null);
       loadRegistrations();
       setTimeout(() => setSuccess(''), 3000);

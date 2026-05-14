@@ -3,7 +3,7 @@ const db = require('../database');
 const router = express.Router();
 
 router.get('/', (req, res) => {
-  const { eventId, memberId, status, page = 1, limit = 20 } = req.query;
+  const { eventId, memberId, status, eventStatus, page = 1, limit = 20 } = req.query;
   const offset = (parseInt(page) - 1) * parseInt(limit);
 
   let where = [];
@@ -21,19 +21,39 @@ router.get('/', (req, res) => {
     where.push('r.status = ?');
     params.push(status);
   }
+  if (eventStatus) {
+    if (eventStatus === 'upcoming') {
+      where.push("e.status IN ('published', 'ongoing') AND e.start_time > datetime('now')");
+    } else if (eventStatus === 'ongoing') {
+      where.push("e.status = 'ongoing'");
+    } else if (eventStatus === 'ended') {
+      where.push("e.status = 'ended'");
+    } else if (eventStatus === 'cancelled') {
+      where.push("e.status = 'cancelled'");
+    }
+  }
 
   const whereClause = where.length ? ' WHERE ' + where.join(' AND ') : '';
   let query = `
-    SELECT r.*, m.name as member_name, m.member_code, m.phone as member_phone,
-           e.title as event_title, e.start_time, e.location
+    SELECT r.*, 
+           m.name as member_name, m.member_code, m.phone as member_phone,
+           e.title as event_title, e.type as event_type, e.start_time as event_start_time, 
+           e.end_time as event_end_time, e.location as event_location, 
+           e.capacity as event_capacity, e.status as event_status,
+           f.rating as feedback_rating, f.content as feedback_comment
     FROM registrations r
     JOIN members m ON r.member_id = m.id
     JOIN events e ON r.event_id = e.id
+    LEFT JOIN feedback f ON r.event_id = f.event_id AND r.member_id = f.member_id
     ${whereClause}
     ORDER BY r.registered_at DESC
     LIMIT ? OFFSET ?
   `;
-  let countQuery = 'SELECT COUNT(*) as total FROM registrations r' + whereClause;
+  let countQuery = `
+    SELECT COUNT(*) as total FROM registrations r
+    JOIN events e ON r.event_id = e.id
+    ${whereClause}
+  `;
 
   const countParams = [...params];
   params.push(parseInt(limit), offset);

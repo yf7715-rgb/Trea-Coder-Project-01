@@ -49,9 +49,13 @@ router.get('/', (req, res) => {
 });
 
 router.post('/', (req, res) => {
-  const { eventId, memberId, rating, content } = req.body;
+  const { eventId, memberId, event_id, member_id, rating, content, comment } = req.body;
 
-  if (!eventId || !memberId || !rating) {
+  const finalEventId = eventId || event_id;
+  const finalMemberId = memberId || member_id;
+  const finalContent = content || comment;
+
+  if (!finalEventId || !finalMemberId || !rating) {
     return res.status(400).json({ success: false, message: '请填写必要信息' });
   }
 
@@ -62,13 +66,13 @@ router.post('/', (req, res) => {
   const reg = db.prepare(`
     SELECT * FROM registrations 
     WHERE event_id = ? AND member_id = ? AND status = 'checked_in'
-  `).get(eventId, memberId);
+  `).get(finalEventId, finalMemberId);
 
   if (!reg) {
     return res.status(400).json({ success: false, message: '只有已签到的会员才能提交反馈' });
   }
 
-  const existing = db.prepare('SELECT * FROM feedback WHERE event_id = ? AND member_id = ?').get(eventId, memberId);
+  const existing = db.prepare('SELECT * FROM feedback WHERE event_id = ? AND member_id = ?').get(finalEventId, finalMemberId);
   if (existing) {
     return res.status(400).json({ success: false, message: '您已提交过反馈' });
   }
@@ -80,11 +84,22 @@ router.post('/', (req, res) => {
   db.prepare(`
     INSERT INTO feedback (id, event_id, member_id, rating, content, created_at)
     VALUES (?, ?, ?, ?, ?, ?)
-  `).run(id, eventId, memberId, rating, content, now);
+  `).run(id, finalEventId, finalMemberId, rating, finalContent, now);
 
-  db.prepare('UPDATE members SET points = points + 5 WHERE id = ?').run(memberId);
+  const member = db.prepare('SELECT * FROM members WHERE id = ?').get(finalMemberId);
+  const oldPoints = member?.points || 0;
+  db.prepare('UPDATE members SET points = points + 5 WHERE id = ?').run(finalMemberId);
 
-  res.json({ success: true, data: { id, message: '反馈提交成功，积分+5' } });
+  res.json({ 
+    success: true, 
+    data: { 
+      id, 
+      pointsAwarded: 5,
+      oldPoints,
+      newPoints: oldPoints + 5,
+      message: '反馈提交成功，积分+5' 
+    } 
+  });
 });
 
 router.delete('/:id', (req, res) => {

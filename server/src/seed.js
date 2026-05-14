@@ -278,6 +278,31 @@ const seed = () => {
     ebRelStmt.run(uuidv4(), event2Id, book4Id, 'recommended', now());
     ebRelStmt.run(uuidv4(), event3Id, book5Id, 'recommended', now());
 
+    const purchase1Id = uuidv4();
+    const purchase2Id = uuidv4();
+    const purchase3Id = uuidv4();
+    const purchase4Id = uuidv4();
+
+    const purchaseStmt = db.prepare(`
+      INSERT INTO purchases (id, member_id, total_amount, purchase_date, notes, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `);
+    purchaseStmt.run(purchase1Id, member1Id, 39.00, '2026-05-10T10:30:00', '活动后购书', now());
+    purchaseStmt.run(purchase2Id, member2Id, 45.00, '2026-05-14T14:30:00', '签售会购书', now());
+    purchaseStmt.run(purchase3Id, member5Id, 226.00, '2026-05-08T16:00:00', '多本购买', now());
+    purchaseStmt.run(purchase4Id, member7Id, 29.80, '2026-05-05T11:00:00', '亲子阅读活动购买', now());
+
+    const piStmt = db.prepare(`
+      INSERT INTO purchase_items (id, purchase_id, book_id, quantity, unit_price, subtotal)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `);
+    piStmt.run(uuidv4(), purchase1Id, book1Id, 1, 39.00, 39.00);
+    piStmt.run(uuidv4(), purchase2Id, book2Id, 1, 45.00, 45.00);
+    piStmt.run(uuidv4(), purchase3Id, book1Id, 1, 39.00, 39.00);
+    piStmt.run(uuidv4(), purchase3Id, book3Id, 1, 158.00, 158.00);
+    piStmt.run(uuidv4(), purchase3Id, book6Id, 1, 68.00, 68.00);
+    piStmt.run(uuidv4(), purchase4Id, book4Id, 1, 29.80, 29.80);
+
     db.exec('COMMIT');
     console.log('\u2713 模拟数据填充完成！');
     console.log('\n测试账号：');

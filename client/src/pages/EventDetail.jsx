@@ -15,7 +15,8 @@ import {
   XCircle,
   RefreshCw,
   Plus,
-  QrCode
+  QrCode,
+  Share2
 } from 'lucide-react';
 import Layout from '../components/Layout/Layout';
 import PageLoading from '../components/Layout/PageLoading';
@@ -60,12 +61,16 @@ export default function EventDetail() {
   const [showCheckinModal, setShowCheckinModal] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showBookModal, setShowBookModal] = useState(false);
+  const [showTransferModal, setShowTransferModal] = useState(false);
 
   const [registerForm, setRegisterForm] = useState({ memberId: '', notes: '' });
   const [checkinSearch, setCheckinSearch] = useState('');
   const [feedbackForm, setFeedbackForm] = useState({ rating: 5, content: '' });
   const [availableBooks, setAvailableBooks] = useState([]);
   const [selectedBooks, setSelectedBooks] = useState([]);
+  const [transferFrom, setTransferFrom] = useState(null);
+  const [transferTo, setTransferTo] = useState('');
+  const [allMembers, setAllMembers] = useState([]);
 
   const [myRegistration, setMyRegistration] = useState(null);
 
@@ -84,19 +89,45 @@ export default function EventDetail() {
     setLoading(true);
     setError('');
     try {
-      const [eventRes, regsRes, booksRes] = await Promise.all([
+      const [eventRes, regsRes, booksRes, membersRes] = await Promise.all([
         eventApi.get(id),
         registrationApi.list({ eventId: id, limit: 100 }),
         bookApi.list({ limit: 50 }),
+        memberApi.list({ limit: 100 }),
       ]);
       setEvent(eventRes.data);
       setRegistrations(regsRes.data.items);
       setAvailableBooks(booksRes.data.items);
+      setAllMembers(membersRes.data.items);
       setSelectedBooks(eventRes.data.relatedBooks?.map(b => b.id) || []);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const openTransferModal = (reg) => {
+    setTransferFrom(reg);
+    setTransferTo('');
+    setShowTransferModal(true);
+  };
+
+  const handleTransfer = async () => {
+    if (!transferFrom || !transferTo) return;
+    setActionLoading(true);
+    try {
+      const result = await registrationApi.transfer(transferFrom.id, transferTo);
+      setSuccess('改签成功');
+      setShowTransferModal(false);
+      setTransferFrom(null);
+      setTransferTo('');
+      loadEvent();
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -483,9 +514,21 @@ export default function EventDetail() {
                         <p className="font-medium text-stone-900 text-sm truncate">{reg.member_name}</p>
                         <p className="text-xs text-stone-400">{reg.member_code}</p>
                       </div>
-                      <Badge className={REGISTRATION_STATUSES[reg.status]?.color}>
-                        {REGISTRATION_STATUSES[reg.status]?.label}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge className={REGISTRATION_STATUSES[reg.status]?.color}>
+                          {REGISTRATION_STATUSES[reg.status]?.label}
+                        </Badge>
+                        {(reg.status === 'registered' || reg.status === 'confirmed') && (canManageEvents || canCheckIn) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => openTransferModal(reg)}
+                            title="改签"
+                          >
+                            <Share2 className="w-4 h-4" />
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -508,7 +551,7 @@ export default function EventDetail() {
               onChange={(e) => setRegisterForm({ ...registerForm, memberId: e.target.value })}
               options={[
                 { value: '', label: '请选择会员' },
-                ...availableBooks.map(() => {}).map(() => {}),
+                ...allMembers.map(m => ({ value: m.id, label: `${m.name} (${m.member_code})` })),
               ]}
             />
           )}
@@ -667,6 +710,39 @@ export default function EventDetail() {
             </Button>
             <Button onClick={handleUpdateBooks} loading={actionLoading}>
               保存
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={showTransferModal}
+        onClose={() => setShowTransferModal(false)}
+        title="改签"
+        size="md"
+      >
+        <div className="space-y-4">
+          <Alert variant="info">
+            将活动名额从 "{transferFrom?.member_name}" 转让给其他会员
+          </Alert>
+          <Select
+            label="选择目标会员"
+            value={transferTo}
+            onChange={(e) => setTransferTo(e.target.value)}
+            options={[
+              { value: '', label: '请选择目标会员' },
+              ...allMembers
+                .filter(m => m.id !== transferFrom?.member_id)
+                .filter(m => !registrations.some(r => r.member_id === m.id && r.status !== 'cancelled'))
+                .map(m => ({ value: m.id, label: `${m.name} (${m.member_code})` })),
+            ]}
+          />
+          <div className="flex justify-end gap-3 pt-4">
+            <Button variant="secondary" onClick={() => setShowTransferModal(false)}>
+              取消
+            </Button>
+            <Button onClick={handleTransfer} loading={actionLoading} disabled={!transferTo}>
+              确认改签
             </Button>
           </div>
         </div>
