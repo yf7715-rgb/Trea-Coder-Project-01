@@ -294,8 +294,53 @@ npm run db:studio
      - 应显示验收人、结果、验收时间、验收意见
 
 **验收链路修改的文件**：
-- `src/app/work-orders/page.tsx` - 前端验收操作按钮和弹窗逻辑
+- `src/app/work-orders/page.tsx` - 前端验收操作按钮、弹窗逻辑、页面间刷新
 - `src/app/api/work-orders/[id]/route.ts` - 后端验收联动逻辑（创建Acceptance、更新工单/病害状态、写入历史）
+- `src/app/api/work-orders/route.ts` - 工单列表API返回defectId字段，支持前端emitRefresh
+- `src/hooks/useRefresh.ts` - 页面间刷新机制（CustomEvent + Storage事件）
+- `src/app/defects/page.tsx` - 病害详情监听刷新事件、关联工单枚举显示修复
+- `src/constants/index.ts` - 工单优先级标签和颜色常量
+
+#### 2026-05-14 实际验证结果
+
+使用 Prisma Client 直接模拟 API 行为，完整验证验收通过和验收驳回两条链路：
+
+**测试数据**：
+- 测试工单: WO2024010002 (状态: COMPLETED)
+- 关联病害: DF2024010002 (状态: AWAITING_ACCEPTANCE)
+- 验收人: admin (系统管理员)
+
+**验收通过测试结果**：
+```
+✅ 工单状态: COMPLETED → ACCEPTED
+✅ 病害状态: AWAITING_ACCEPTANCE → ACCEPTED
+✅ Acceptance 记录已创建
+   - result: PASS
+   - remark: 验收通过，维修质量合格
+✅ DefectHistory 新增一条记录
+   - action: 验收通过
+   - fromStatus: AWAITING_ACCEPTANCE
+   - toStatus: ACCEPTED
+✅ 关联工单状态同步显示 ACCEPTED
+```
+
+**验收驳回测试结果**（创建新测试工单 WOTEST001）：
+```
+✅ 工单状态: COMPLETED → REJECTED
+✅ 病害状态: AWAITING_ACCEPTANCE → REJECTED
+✅ Acceptance 记录已创建
+   - result: REJECT
+   - remark: 验收驳回，存在质量问题需要返工
+✅ DefectHistory 新增验收驳回记录
+   - action: 验收驳回
+   - fromStatus: AWAITING_ACCEPTANCE
+   - toStatus: REJECTED
+```
+
+**页面间刷新机制验证**：
+- `emitRefresh('defect:${defectId}')` 触发刷新事件
+- `useRefreshListener('defect:${viewingItem?.id}')` 监听刷新事件
+- 跨页面/跨标签页同步更新病害详情抽屉
 
 ---
 
