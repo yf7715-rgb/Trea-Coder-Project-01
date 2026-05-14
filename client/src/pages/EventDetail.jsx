@@ -73,6 +73,21 @@ export default function EventDetail() {
   const [allMembers, setAllMembers] = useState([]);
 
   const [myRegistration, setMyRegistration] = useState(null);
+  const [cancelModal, setCancelModal] = useState(null);
+
+  useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => setError(''), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [error]);
+
+  useEffect(() => {
+    if (success) {
+      const timer = setTimeout(() => setSuccess(''), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [success]);
 
   useEffect(() => {
     loadEvent();
@@ -101,7 +116,7 @@ export default function EventDetail() {
       setAllMembers(membersRes.data.items);
       setSelectedBooks(eventRes.data.relatedBooks?.map(b => b.id) || []);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || '加载活动详情失败，请稍后重试');
     } finally {
       setLoading(false);
     }
@@ -116,16 +131,16 @@ export default function EventDetail() {
   const handleTransfer = async () => {
     if (!transferFrom || !transferTo) return;
     setActionLoading(true);
+    setError('');
     try {
-      const result = await registrationApi.transfer(transferFrom.id, transferTo);
+      await registrationApi.transfer(transferFrom.id, transferTo);
       setSuccess('改签成功');
       setShowTransferModal(false);
       setTransferFrom(null);
       setTransferTo('');
       loadEvent();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || '改签失败，请稍后重试');
     } finally {
       setActionLoading(false);
     }
@@ -138,30 +153,30 @@ export default function EventDetail() {
     }
     const memberId = isMember ? member.id : registerForm.memberId;
     setActionLoading(true);
+    setError('');
     try {
       await registrationApi.create({ eventId: id, memberId, notes: registerForm.notes });
       setSuccess('报名成功');
       setShowRegisterModal(false);
       setRegisterForm({ memberId: '', notes: '' });
       loadEvent();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || '报名失败，请稍后重试');
     } finally {
       setActionLoading(false);
     }
   };
 
   const handleCancel = async (registrationId) => {
-    if (!confirm('确定要取消该报名吗？')) return;
     setActionLoading(true);
+    setError('');
     try {
       await registrationApi.cancel(registrationId, '管理员取消');
       setSuccess('取消成功');
+      setCancelModal(null);
       loadEvent();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || '取消失败，请稍后重试');
     } finally {
       setActionLoading(false);
     }
@@ -169,15 +184,15 @@ export default function EventDetail() {
 
   const handleCheckin = async (registrationId) => {
     setActionLoading(true);
+    setError('');
     try {
       await registrationApi.checkin(registrationId);
       setSuccess('签到成功');
       setShowCheckinModal(false);
       setCheckinSearch('');
       loadEvent();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || '签到失败，请稍后重试');
     } finally {
       setActionLoading(false);
     }
@@ -185,20 +200,28 @@ export default function EventDetail() {
 
   const handleFeedback = async () => {
     setActionLoading(true);
+    setError('');
     try {
-      await feedbackApi.create({
+      const result = await feedbackApi.create({
         eventId: id,
         memberId: member.id,
         rating: feedbackForm.rating,
         content: feedbackForm.content,
       });
-      setSuccess('反馈提交成功');
+
+      if (result.data && result.data.pointsAwarded > 0) {
+        setSuccess(
+          `反馈提交成功，积分 +${result.data.pointsAwarded}（${result.data.oldPoints || 0} → ${result.data.newPoints || 0}）`
+        );
+      } else {
+        setSuccess('反馈提交成功');
+      }
+
       setShowFeedbackModal(false);
       setFeedbackForm({ rating: 5, content: '' });
       loadEvent();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || '提交反馈失败，请稍后重试');
     } finally {
       setActionLoading(false);
     }
@@ -206,14 +229,14 @@ export default function EventDetail() {
 
   const handleUpdateBooks = async () => {
     setActionLoading(true);
+    setError('');
     try {
       await eventApi.updateBooks(id, selectedBooks);
       setSuccess('关联书籍更新成功');
       setShowBookModal(false);
       loadEvent();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || '更新关联书籍失败，请稍后重试');
     } finally {
       setActionLoading(false);
     }

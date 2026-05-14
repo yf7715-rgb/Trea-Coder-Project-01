@@ -52,6 +52,20 @@ export default function Purchases() {
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => setError(''), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [error]);
+
+  useEffect(() => {
+    if (success) {
+      const timer = setTimeout(() => setSuccess(''), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [success]);
+
+  useEffect(() => {
     loadPurchases();
     loadMembers();
     loadBooks();
@@ -69,7 +83,7 @@ export default function Purchases() {
       setPurchases(result.data.items);
       setTotalPages(result.data.totalPages);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || '加载购书记录失败，请稍后重试');
     } finally {
       setLoading(false);
     }
@@ -136,9 +150,14 @@ export default function Purchases() {
 
       setShowCreateForm(false);
       loadPurchases();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setFormError(err.message);
+      let errorMsg = err.message || '创建购书记录失败';
+      if (err.message?.includes('库存不足')) {
+        errorMsg = err.message;
+      } else if (err.message?.includes('不存在')) {
+        errorMsg = err.message;
+      }
+      setFormError(errorMsg);
     } finally {
       setActionLoading(false);
     }

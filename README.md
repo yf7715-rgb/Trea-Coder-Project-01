@@ -158,19 +158,22 @@ npm run dev
 - id, title, type, description, start_time, end_time, location, capacity, waitlist_capacity, status, created_by, created_at
 
 ### registrations (报名表)
-- id, event_id, member_id, status, waitlist_order, checked_in_at, cancelled_at, cancel_reason, created_at
+- id, event_id, member_id, status, source, notes, registered_at, checked_in_at, cancelled_at, cancelled_reason
 
 ### feedback (反馈表)
-- id, event_id, member_id, rating, comment, created_at
+- id, event_id, member_id, rating, content, created_at
 
 ### books (书籍表)
-- id, title, author, isbn, category, price, stock, publisher, description, created_at
+- id, title, author, isbn, publisher, publish_date, category, price, stock, description, cover_image, created_at, updated_at
 
 ### purchases (购书记录表)
-- id, member_id, book_id, quantity, unit_price, total_price, points_awarded, purchase_date
+- id, member_id, total_amount, purchase_date, notes, created_at
+
+### purchase_items (购书明细表)
+- id, purchase_id, book_id, quantity, unit_price, subtotal
 
 ### event_book_relations (活动-书籍关联)
-- event_id, book_id, relation_type
+- id, event_id, book_id, relation_type, created_at
 
 ## API 接口
 
@@ -214,6 +217,31 @@ npm run dev
 - POST /api/feedback - 提交反馈
 - DELETE /api/feedback/:id - 删除反馈
 
+**提交反馈请求示例：**
+```bash
+POST /api/feedback
+{
+  "eventId": "uuid-event-1",
+  "memberId": "uuid-member-1",
+  "rating": 5,
+  "comment": "非常精彩的活动！"
+}
+```
+
+**响应示例：**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "uuid-feedback-1",
+    "pointsAwarded": 5,
+    "oldPoints": 2500,
+    "newPoints": 2505,
+    "message": "反馈提交成功，积分+5"
+  }
+}
+```
+
 ### 书籍
 - GET /api/books - 书籍列表
 - POST /api/books - 创建书籍
@@ -224,8 +252,123 @@ npm run dev
 - GET /api/purchases - 购书记录
 - POST /api/purchases - 记录购书
 
-### 统计
-- GET /api/stats/dashboard - 工作台统计数据
+**购书记录列表查询参数：**
+- `memberId`: 按会员筛选
+- `search`: 搜索会员名或书名
+- `page`: 页码（默认 1）
+- `limit`: 每页条数（默认 20）
+
+**购书记录列表响应示例：**
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "uuid-purchase-1",
+        "member_id": "uuid-member-1",
+        "member_name": "陈明华",
+        "member_code": "MBR001",
+        "purchase_date": "2026-05-14T14:30:00.000Z",
+        "total_amount": 226,
+        "total_quantity": 3,
+        "points_awarded": 265,
+        "first_book_title": "活着",
+        "books": [
+          {
+            "book_id": "uuid-book-1",
+            "book_title": "活着",
+            "author": "余华",
+            "quantity": 1,
+            "unit_price": 39,
+            "subtotal": 39
+          },
+          {
+            "book_id": "uuid-book-2",
+            "book_title": "中国文学史",
+            "author": "袁行霈",
+            "quantity": 1,
+            "unit_price": 158,
+            "subtotal": 158
+          },
+          {
+            "book_id": "uuid-book-3",
+            "book_title": "平凡的世界",
+            "author": "路遥",
+            "quantity": 1,
+            "unit_price": 68,
+            "subtotal": 68
+          }
+        ]
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "limit": 20,
+    "totalPages": 1
+  }
+}
+```
+
+**单本书购买请求示例：**
+```bash
+POST /api/purchases
+{
+  "memberId": "uuid-member-1",
+  "bookId": "uuid-book-1",
+  "quantity": 1,
+  "price": 39
+}
+```
+
+**多本书购买请求示例：**
+```bash
+POST /api/purchases
+{
+  "memberId": "uuid-member-1",
+  "items": [
+    { "bookId": "uuid-book-1", "quantity": 1 },
+    { "bookId": "uuid-book-2", "quantity": 2, "price": 50 }
+  ]
+}
+```
+
+**购书响应示例：**
+```json
+{
+  "success": true,
+  "data": {
+    "id": "uuid-purchase-1",
+    "totalAmount": 139,
+    "pointsAwarded": 139,
+    "oldPoints": 2500,
+    "newPoints": 2639,
+    "message": "购书记录创建成功"
+  }
+}
+```
+
+### 报名
+- GET /api/registrations - 报名列表
+- POST /api/registrations - 报名活动
+- POST /api/registrations/:id/checkin - 签到
+- POST /api/registrations/:id/cancel - 取消
+- POST /api/registrations/:id/transfer - 改签
+- DELETE /api/registrations/:id - 删除
+
+**报名列表查询参数：**
+- `eventId`: 按活动筛选
+- `memberId`: 按会员筛选
+- `status`: 按报名状态筛选（registered, waitlisted, confirmed, checked_in, cancelled）
+- `eventStatus`: 按活动状态筛选（upcoming, ongoing, ended, cancelled）
+
+**改签请求示例：**
+```bash
+POST /api/registrations/:id/transfer
+{
+  "toMemberId": "uuid-target-member"
+}
+```
 
 ## 业务规则
 

@@ -1,9 +1,10 @@
-import { Calendar, Users, BookOpen, FileText } from 'lucide-react';
+import { Calendar, Users, BookOpen, FileText, ShoppingCart } from 'lucide-react';
 
 const icons = {
   events: Calendar,
   members: Users,
   books: BookOpen,
+  purchases: ShoppingCart,
   default: FileText,
 };
 

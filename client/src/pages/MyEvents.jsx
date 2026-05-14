@@ -7,7 +7,8 @@ import {
   Users,
   Star,
   MessageSquare,
-  RefreshCw
+  RefreshCw,
+  AlertCircle
 } from 'lucide-react';
 import Layout from '../components/Layout/Layout';
 import PageHeader from '../components/Layout/PageHeader';
@@ -50,6 +51,20 @@ export default function MyEvents() {
   const { member } = useAuth();
 
   useEffect(() => {
+    if (error) {
+      const timer = setTimeout(() => setError(''), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [error]);
+
+  useEffect(() => {
+    if (success) {
+      const timer = setTimeout(() => setSuccess(''), 5000);
+      return () => clearTimeout(timer);
+    }
+  }, [success]);
+
+  useEffect(() => {
     loadRegistrations();
   }, [activeTab]);
 
@@ -65,7 +80,7 @@ export default function MyEvents() {
       const result = await registrationApi.list(params);
       setRegistrations(result.data.items || result.data);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || '加载活动失败，请稍后重试');
     } finally {
       setLoading(false);
     }
@@ -80,9 +95,8 @@ export default function MyEvents() {
       setCancelConfirm(null);
       setCancelReason('');
       loadRegistrations();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || '取消报名失败，请稍后重试');
     } finally {
       setActionLoading(false);
     }
@@ -96,6 +110,7 @@ export default function MyEvents() {
   const handleSubmitFeedback = async (e) => {
     e.preventDefault();
     setActionLoading(true);
+    setError('');
     try {
       const result = await feedbackApi.create({
         eventId: feedbackModal.event_id,
@@ -114,9 +129,8 @@ export default function MyEvents() {
 
       setFeedbackModal(null);
       loadRegistrations();
-      setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || '提交反馈失败，请稍后重试');
     } finally {
       setActionLoading(false);
     }
