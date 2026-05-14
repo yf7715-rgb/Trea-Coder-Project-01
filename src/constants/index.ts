@@ -95,7 +95,7 @@ export const INSPECTION_STATUS_OPTIONS = Object.entries(INSPECTION_STATUS_LABELS
   label,
 }));
 
-export const WORK_ORDER_STATUS_LABELS: Record<WorkOrderStatus, string> = {
+export const WORK_ORDER_STATUS_LABELS: Record<string, string> = {
   [WorkOrderStatus.PENDING]: '待分配',
   [WorkOrderStatus.ASSIGNED]: '已分配',
   [WorkOrderStatus.IN_PROGRESS]: '维修中',
@@ -105,7 +105,7 @@ export const WORK_ORDER_STATUS_LABELS: Record<WorkOrderStatus, string> = {
   [WorkOrderStatus.CANCELLED]: '已取消',
 };
 
-export const WORK_ORDER_STATUS_COLORS: Record<WorkOrderStatus, string> = {
+export const WORK_ORDER_STATUS_COLORS: Record<string, string> = {
   [WorkOrderStatus.PENDING]: 'default',
   [WorkOrderStatus.ASSIGNED]: 'blue',
   [WorkOrderStatus.IN_PROGRESS]: 'orange',
@@ -136,6 +136,20 @@ export const CLOSURE_IMPACT_OPTIONS = Object.entries(CLOSURE_IMPACT_LABELS).map(
   value,
   label,
 }));
+
+export const WORK_ORDER_PRIORITY_LABELS: Record<string, string> = {
+  [RiskLevel.LOW]: '低优先级',
+  [RiskLevel.MEDIUM]: '中优先级',
+  [RiskLevel.HIGH]: '高优先级',
+  [RiskLevel.CRITICAL]: '紧急',
+};
+
+export const WORK_ORDER_PRIORITY_COLORS: Record<string, string> = {
+  [RiskLevel.LOW]: 'default',
+  [RiskLevel.MEDIUM]: 'blue',
+  [RiskLevel.HIGH]: 'orange',
+  [RiskLevel.CRITICAL]: 'red',
+};
 
 export const ROAD_TYPE_OPTIONS = [
   { value: '主干道', label: '主干道' },

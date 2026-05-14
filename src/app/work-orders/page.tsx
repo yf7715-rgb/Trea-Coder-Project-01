@@ -220,21 +220,22 @@ export default function WorkOrdersPage() {
   };
 
   const handleAction = async (id: string, action: string, extraData?: any) => {
-    try {
-      const response = await fetch(`/api/work-orders/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, ...extraData }),
-      });
-      if (response.ok) {
-        message.success('操作成功');
-        fetchData();
-      } else {
-        const data = await response.json();
-        message.error(data.error || '操作失败');
+    const response = await fetch(`/api/work-orders/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ...extraData }),
+    });
+    if (response.ok) {
+      message.success('操作成功');
+      fetchData();
+      if (viewingItem && viewingItem.id === id) {
+        handleView(id);
       }
-    } catch (error) {
-      message.error('网络错误');
+      return true;
+    } else {
+      const data = await response.json();
+      message.error(data.error || '操作失败');
+      throw new Error(data.error || '操作失败');
     }
   };
 

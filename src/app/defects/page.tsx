@@ -43,6 +43,10 @@ import {
   RISK_LEVEL_LABELS,
   RISK_LEVEL_COLORS,
   RISK_LEVEL_OPTIONS,
+  WORK_ORDER_STATUS_LABELS,
+  WORK_ORDER_STATUS_COLORS,
+  WORK_ORDER_PRIORITY_LABELS,
+  WORK_ORDER_PRIORITY_COLORS,
 } from '@/constants';
 import { DefectStatus, RiskLevel } from '@/types';
 
@@ -511,8 +515,26 @@ export default function DefectsPage() {
                 <Table
                   columns={[
                     { title: '工单号', dataIndex: 'orderCode', key: 'orderCode' },
-                    { title: '优先级', dataIndex: 'priority', key: 'priority' },
-                    { title: '状态', dataIndex: 'status', key: 'status' },
+                    {
+                      title: '优先级',
+                      dataIndex: 'priority',
+                      key: 'priority',
+                      render: (priority: string) => (
+                        <Tag color={WORK_ORDER_PRIORITY_COLORS[priority] || 'default'}>
+                          {WORK_ORDER_PRIORITY_LABELS[priority] || priority}
+                        </Tag>
+                      ),
+                    },
+                    {
+                      title: '状态',
+                      dataIndex: 'status',
+                      key: 'status',
+                      render: (status: string) => (
+                        <Tag color={WORK_ORDER_STATUS_COLORS[status] || 'default'}>
+                          {WORK_ORDER_STATUS_LABELS[status] || status}
+                        </Tag>
+                      ),
+                    },
                     { title: '分配给', dataIndex: ['assignedTo', 'name'], key: 'assignedTo' },
                   ]}
                   dataSource={viewingItem.workOrders}
