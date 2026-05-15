@@ -357,6 +357,7 @@ function showPlanModal(planId = null) {
 }
 
 async function editPlan(planId) {
+    showLoading();
     try {
         const response = await fetch(`${API_BASE}/plans/${planId}`);
         const result = await response.json();
@@ -375,6 +376,8 @@ async function editPlan(planId) {
     } catch (error) {
         console.error('加载计划详情失败:', error);
         showToast('加载数据失败', 'error');
+    } finally {
+        hideLoading();
     }
 }
 
