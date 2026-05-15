@@ -44,13 +44,18 @@ export async function POST(request: Request) {
       const addClasses = parseInt(body.addClasses || '0')
       
       let newMembershipEnd: Date
+      let newStatus: string
       
       if (body.type === 'classes') {
         newMembershipEnd = currentEnd
-      } else if (currentEnd < now) {
-        newMembershipEnd = new Date(now.getTime() + extendDays * 24 * 60 * 60 * 1000)
+        newStatus = currentEnd < now ? 'expired' : 'active'
       } else {
-        newMembershipEnd = new Date(currentEnd.getTime() + extendDays * 24 * 60 * 60 * 1000)
+        if (currentEnd < now) {
+          newMembershipEnd = new Date(now.getTime() + extendDays * 24 * 60 * 60 * 1000)
+        } else {
+          newMembershipEnd = new Date(currentEnd.getTime() + extendDays * 24 * 60 * 60 * 1000)
+        }
+        newStatus = newMembershipEnd >= now ? 'active' : 'expired'
       }
 
       await prisma.member.update({
@@ -58,7 +63,7 @@ export async function POST(request: Request) {
         data: {
           membershipEnd: newMembershipEnd,
           remainingClasses: { increment: addClasses },
-          status: 'active'
+          status: newStatus
         }
       })
     }
