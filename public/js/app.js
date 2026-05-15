@@ -781,21 +781,16 @@ async function showReviewModal(hazardId) {
             const rectification = pendingRectification || result.data.rectifications[0];
             currentRectificationId = rectification.id;
             document.getElementById('review-rectification-id').value = rectification.id;
+            openModal('review-modal');
         } else {
             showToast('未找到待复验的整改记录', 'warning');
-            hideLoading();
-            return;
         }
     } catch (error) {
         console.error('加载整改记录失败:', error);
         showToast('加载数据失败', 'error');
-        hideLoading();
-        return;
     } finally {
         hideLoading();
     }
-    
-    openModal('review-modal');
 }
 
 async function submitReview() {

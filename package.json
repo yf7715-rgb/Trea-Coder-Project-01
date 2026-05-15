@@ -5,7 +5,9 @@
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
-    "dev": "node server/index.js"
+    "dev": "node server/index.js",
+    "test": "node test-hazard-flow.js",
+    "test:all": "node test-hazard-flow.js && node test-plans-flow.js"
   },
   "keywords": ["construction", "safety", "inspection"],
   "author": "",

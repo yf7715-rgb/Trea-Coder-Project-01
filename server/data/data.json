@@ -135,6 +135,23 @@
       "status": "closed",
       "photos": [],
       "createdAt": "2026-05-15"
+    },
+    {
+      "id": "HZ360588290",
+      "planId": "IP001",
+      "title": "测试隐患-脚手架安全（已更新）",
+      "description": "脚手架搭设不符合规范，缺少扫地杆和连墙件",
+      "area": "A区主楼西侧",
+      "riskLevel": "high",
+      "discoverer": "张安全",
+      "discovererRole": "安全员",
+      "discoverDate": "2026-05-15",
+      "responsiblePerson": "刘施工",
+      "responsiblePersonRole": "施工班组长",
+      "deadline": "2026-05-21",
+      "status": "closed",
+      "photos": [],
+      "createdAt": "2026-05-15"
     }
   ],
   "rectifications": [
@@ -182,6 +199,17 @@
       "status": "approved",
       "photos": [],
       "createdAt": "2026-05-15"
+    },
+    {
+      "id": "RT360591781",
+      "hazardId": "HZ360588290",
+      "description": "已按规范要求增设扫地杆和连墙件，完成整改",
+      "rectifier": "刘施工",
+      "rectifierRole": "施工班组长",
+      "submitDate": "2026-05-15",
+      "status": "approved",
+      "photos": [],
+      "createdAt": "2026-05-15"
     }
   ],
   "reviews": [
@@ -203,6 +231,17 @@
       "result": "pass",
       "description": "整改合格，接地电阻测试符合规范要求",
       "reviewer": "王电工",
+      "reviewerRole": "安全员",
+      "reviewDate": "2026-05-15",
+      "createdAt": "2026-05-15"
+    },
+    {
+      "id": "RV360593817",
+      "rectificationId": "RT360591781",
+      "hazardId": "HZ360588290",
+      "result": "pass",
+      "description": "整改合格，脚手架搭设符合安全规范要求",
+      "reviewer": "张安全",
       "reviewerRole": "安全员",
       "reviewDate": "2026-05-15",
       "createdAt": "2026-05-15"
