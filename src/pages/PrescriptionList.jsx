@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react'
-import { FileText, Eye } from 'lucide-react'
+import { FileText, Eye, AlertTriangle } from 'lucide-react'
 import { api } from '../services/api'
 import Loading from '../components/Loading'
 import EmptyState from '../components/EmptyState'
 import StatusTag from '../components/StatusTag'
 
-export default function PrescriptionList({ onView }) {
+export default function PrescriptionList({ onView, currentRole = 'pharmacist' }) {
   const [prescriptions, setPrescriptions] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [activeTab, setActiveTab] = useState('all')
 
   useEffect(() => {
@@ -16,6 +17,7 @@ export default function PrescriptionList({ onView }) {
 
   const loadData = async () => {
     setLoading(true)
+    setError(null)
     try {
       const data = await api.getPrescriptions(activeTab === 'all' ? null : activeTab)
       const dataWithDetails = await Promise.all(
@@ -27,7 +29,7 @@ export default function PrescriptionList({ onView }) {
       )
       setPrescriptions(dataWithDetails)
     } catch (error) {
-      console.error(error)
+      setError(error.message)
     } finally {
       setLoading(false)
     }
@@ -42,10 +44,43 @@ export default function PrescriptionList({ onView }) {
   ]
 
   if (loading) return <Loading />
+  if (error) {
+    return (
+      <div style={{
+        padding: '40px 20px',
+        textAlign: 'center',
+        color: '#ff4d4f'
+      }}>
+        <AlertTriangle size={48} style={{ marginBottom: '16px' }} />
+        <p>{error}</p>
+        <button
+          onClick={loadData}
+          style={{
+            marginTop: '16px',
+            padding: '8px 20px',
+            backgroundColor: '#1890ff',
+            color: '#fff',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: 'pointer'
+          }}
+        >
+          重试
+        </button>
+      </div>
+    )
+  }
 
   return (
-    <div>
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
+    <div style={{ padding: '16px 0' }}>
+      <div style={{
+        display: 'flex',
+        gap: '8px',
+        marginBottom: '20px',
+        flexWrap: 'wrap',
+        overflowX: 'auto',
+        paddingBottom: '4px'
+      }}>
         {tabs.map(tab => (
           <button
             key={tab.key}
@@ -57,7 +92,9 @@ export default function PrescriptionList({ onView }) {
               cursor: 'pointer',
               backgroundColor: activeTab === tab.key ? '#1890ff' : '#fff',
               color: activeTab === tab.key ? '#fff' : '#666',
-              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+              whiteSpace: 'nowrap',
+              fontSize: '14px'
             }}
           >
             {tab.label}
@@ -72,48 +109,81 @@ export default function PrescriptionList({ onView }) {
           {prescriptions.map(p => (
             <div
               key={p.id}
+              onClick={() => onView(p.id)}
               style={{
                 backgroundColor: '#fff',
                 borderRadius: '8px',
-                padding: '16px 20px',
+                padding: '16px',
                 boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+                cursor: 'pointer',
+                transition: 'box-shadow 0.2s'
+              }}
+            >
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: '12px',
+                marginBottom: '12px',
+                flexWrap: 'wrap'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <div style={{
+                    width: '40px',
+                    height: '40px',
+                    borderRadius: '8px',
+                    backgroundColor: '#e6f7ff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}>
+                    <FileText size={20} color="#1890ff" />
+                  </div>
+                  <div>
+                    <div style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      marginBottom: '4px',
+                      flexWrap: 'wrap'
+                    }}>
+                      <span style={{ fontWeight: 500, color: '#333', fontSize: '14px' }}>{p.id}</span>
+                      <StatusTag status={p.status} statusMap={api.statusMap} />
+                    </div>
+                    <div style={{ fontSize: '13px', color: '#666' }}>
+                      {p.patient?.name} | {p.patient?.gender} | {p.patient?.age}岁
+                    </div>
+                  </div>
+                </div>
+                <Eye size={18} color="#999" style={{ flexShrink: 0 }} />
+              </div>
+              <div style={{
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                cursor: 'pointer',
-                transition: 'box-shadow 0.2s',
-                ':hover': {
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-                }
-              }}
-              onClick={() => onView(p.id)}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1 }}>
-                <div style={{
-                  width: '44px',
-                  height: '44px',
-                  borderRadius: '8px',
-                  backgroundColor: '#e6f7ff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  <FileText size={22} color="#1890ff" />
+                flexWrap: 'wrap',
+                gap: '8px'
+              }}>
+                <div style={{ fontSize: '12px', color: '#999' }}>
+                  {p.diagnosis}
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: 500, color: '#333' }}>{p.id}</span>
-                    <StatusTag status={p.status} statusMap={api.statusMap} />
-                  </div>
-                  <div style={{ fontSize: '13px', color: '#666' }}>
-                    {p.patient?.name} | {p.diagnosis} | {p.doctor?.name}
-                  </div>
-                  <div style={{ fontSize: '12px', color: '#999', marginTop: '2px' }}>
-                    {p.createdAt}
-                  </div>
+                <div style={{ fontSize: '12px', color: '#999' }}>
+                  {p.createdAt}
                 </div>
               </div>
-              <Eye size={18} color="#999" style={{ marginLeft: '16px' }} />
+              {currentRole === 'doctor' && p.status === 'rejected' && (
+                <div style={{
+                  marginTop: '12px',
+                  padding: '8px 12px',
+                  backgroundColor: '#fff2f0',
+                  borderRadius: '4px',
+                  fontSize: '12px',
+                  color: '#cf1322'
+                }}>
+                  ⚠️ 此处方已被退回，请修改后重新提交
+                </div>
+              )}
             </div>
           ))}
         </div>

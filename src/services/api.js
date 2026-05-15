@@ -1,7 +1,10 @@
 import { prescriptions, interventions, patients, medicines, doctors, pharmacists, statusMap } from '../data/mockData.js'
 
+let prescriptionData = [...prescriptions]
+let interventionData = [...interventions]
+
 function generateId(prefix) {
-  return prefix + Date.now().toString().slice(-6)
+  return prefix + Date.now().toString().slice(-6) + Math.random().toString(36).slice(-2)
 }
 
 function getCurrentTime() {
@@ -98,13 +101,17 @@ function checkInteractions(medicineIds) {
 
 export const api = {
   getPrescriptions: (status = null) => {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       setTimeout(() => {
-        let result = [...prescriptions]
-        if (status) {
-          result = result.filter(p => p.status === status)
+        try {
+          let result = [...prescriptionData]
+          if (status) {
+            result = result.filter(p => p.status === status)
+          }
+          resolve(result)
+        } catch (error) {
+          reject(new Error('获取处方列表失败'))
         }
-        resolve(result)
       }, 300)
     })
   },
@@ -112,58 +119,82 @@ export const api = {
   getPrescription: (id) => {
     return new Promise((resolve, reject) => {
       setTimeout(() => {
-        const prescription = prescriptions.find(p => p.id === id)
-        if (prescription) {
-          const medicineIds = prescription.items.map(item => item.medicineId)
-          const warnings = [
-            ...checkAllergies(prescription.patientId, medicineIds),
-            ...checkContraindications(prescription.patientId, medicineIds),
-            ...checkInteractions(medicineIds)
-          ]
-          resolve({ ...prescription, warnings })
-        } else {
-          reject(new Error('处方不存在'))
+        try {
+          const prescription = prescriptionData.find(p => p.id === id)
+          if (prescription) {
+            const medicineIds = prescription.items.map(item => item.medicineId)
+            const warnings = [
+              ...checkAllergies(prescription.patientId, medicineIds),
+              ...checkContraindications(prescription.patientId, medicineIds),
+              ...checkInteractions(medicineIds)
+            ]
+            resolve({ ...prescription, warnings })
+          } else {
+            reject(new Error('处方不存在'))
+          }
+        } catch (error) {
+          reject(new Error('获取处方详情失败'))
         }
       }, 200)
     })
   },
 
   getPatient: (id) => {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       setTimeout(() => {
-        resolve(patients.find(p => p.id === id))
+        try {
+          resolve(patients.find(p => p.id === id))
+        } catch (error) {
+          reject(new Error('获取患者信息失败'))
+        }
       }, 100)
     })
   },
 
   getMedicine: (id) => {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       setTimeout(() => {
-        resolve(medicines.find(m => m.id === id))
+        try {
+          resolve(medicines.find(m => m.id === id))
+        } catch (error) {
+          reject(new Error('获取药品信息失败'))
+        }
       }, 100)
     })
   },
 
   getMedicines: () => {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       setTimeout(() => {
-        resolve([...medicines])
+        try {
+          resolve([...medicines])
+        } catch (error) {
+          reject(new Error('获取药品列表失败'))
+        }
       }, 200)
     })
   },
 
   getDoctor: (id) => {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       setTimeout(() => {
-        resolve(doctors.find(d => d.id === id))
+        try {
+          resolve(doctors.find(d => d.id === id))
+        } catch (error) {
+          reject(new Error('获取医生信息失败'))
+        }
       }, 100)
     })
   },
 
   getPharmacist: (id) => {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       setTimeout(() => {
-        resolve(pharmacists.find(p => p.id === id))
+        try {
+          resolve(pharmacists.find(p => p.id === id))
+        } catch (error) {
+          reject(new Error('获取药师信息失败'))
+        }
       }, 100)
     })
   },
@@ -171,17 +202,21 @@ export const api = {
   approvePrescription: (id, pharmacistId, remark = '') => {
     return new Promise((resolve, reject) => {
       setTimeout(() => {
-        const index = prescriptions.findIndex(p => p.id === id)
-        if (index !== -1 && prescriptions[index].status === 'pending') {
-          prescriptions[index] = {
-            ...prescriptions[index],
-            status: 'approved',
-            auditorId: pharmacistId,
-            approvedAt: getCurrentTime(),
-            auditRemark: remark
+        try {
+          const index = prescriptionData.findIndex(p => p.id === id)
+          if (index !== -1 && prescriptionData[index].status === 'pending') {
+            prescriptionData[index] = {
+              ...prescriptionData[index],
+              status: 'approved',
+              auditorId: pharmacistId,
+              approvedAt: getCurrentTime(),
+              auditRemark: remark
+            }
+            resolve(prescriptionData[index])
+          } else {
+            reject(new Error('审核失败：处方状态不正确'))
           }
-          resolve(prescriptions[index])
-        } else {
+        } catch (error) {
           reject(new Error('审核失败'))
         }
       }, 300)
@@ -191,29 +226,33 @@ export const api = {
   rejectPrescription: (id, pharmacistId, reason, suggestion) => {
     return new Promise((resolve, reject) => {
       setTimeout(() => {
-        const index = prescriptions.findIndex(p => p.id === id)
-        if (index !== -1 && prescriptions[index].status === 'pending') {
-          prescriptions[index] = {
-            ...prescriptions[index],
-            status: 'rejected',
-            auditorId: pharmacistId,
-            rejectedAt: getCurrentTime(),
-            rejectReason: reason
-          }
+        try {
+          const index = prescriptionData.findIndex(p => p.id === id)
+          if (index !== -1 && prescriptionData[index].status === 'pending') {
+            prescriptionData[index] = {
+              ...prescriptionData[index],
+              status: 'rejected',
+              auditorId: pharmacistId,
+              rejectedAt: getCurrentTime(),
+              rejectReason: reason
+            }
 
-          const newIntervention = {
-            id: generateId('I'),
-            prescriptionId: id,
-            pharmacistId,
-            type: 'reject',
-            reason,
-            suggestion,
-            createdAt: getCurrentTime()
-          }
-          interventions.push(newIntervention)
+            const newIntervention = {
+              id: generateId('I'),
+              prescriptionId: id,
+              pharmacistId,
+              type: 'reject',
+              reason,
+              suggestion,
+              createdAt: getCurrentTime()
+            }
+            interventionData.push(newIntervention)
 
-          resolve({ prescription: prescriptions[index], intervention: newIntervention })
-        } else {
+            resolve({ prescription: prescriptionData[index], intervention: newIntervention })
+          } else {
+            reject(new Error('退回失败：处方状态不正确'))
+          }
+        } catch (error) {
           reject(new Error('退回失败'))
         }
       }, 300)
@@ -223,65 +262,82 @@ export const api = {
   dispensePrescription: (id, dispenserId) => {
     return new Promise((resolve, reject) => {
       setTimeout(() => {
-        const index = prescriptions.findIndex(p => p.id === id)
-        if (index !== -1 && prescriptions[index].status === 'approved') {
-          prescriptions[index] = {
-            ...prescriptions[index],
-            status: 'dispensed',
-            dispenserId,
-            dispensedAt: getCurrentTime()
+        try {
+          const index = prescriptionData.findIndex(p => p.id === id)
+          if (index !== -1 && prescriptionData[index].status === 'approved') {
+            prescriptionData[index] = {
+              ...prescriptionData[index],
+              status: 'dispensed',
+              dispenserId,
+              dispensedAt: getCurrentTime()
+            }
+            resolve(prescriptionData[index])
+          } else {
+            reject(new Error('发药确认失败：处方状态不正确'))
           }
-          resolve(prescriptions[index])
-        } else {
+        } catch (error) {
           reject(new Error('发药确认失败'))
         }
       }, 300)
     })
   },
 
-  updatePrescription: (id, items, diagnosis) => {
+  resubmitPrescription: (id, items, diagnosis) => {
     return new Promise((resolve, reject) => {
       setTimeout(() => {
-        const index = prescriptions.findIndex(p => p.id === id)
-        if (index !== -1) {
-          prescriptions[index] = {
-            ...prescriptions[index],
-            items,
-            diagnosis,
-            status: 'pending',
-            updatedAt: getCurrentTime()
+        try {
+          const index = prescriptionData.findIndex(p => p.id === id)
+          if (index !== -1) {
+            prescriptionData[index] = {
+              ...prescriptionData[index],
+              items,
+              diagnosis,
+              status: 'pending',
+              updatedAt: getCurrentTime(),
+              resubmittedAt: getCurrentTime()
+            }
+            resolve(prescriptionData[index])
+          } else {
+            reject(new Error('重新提交失败：处方不存在'))
           }
-          resolve(prescriptions[index])
-        } else {
-          reject(new Error('更新失败'))
+        } catch (error) {
+          reject(new Error('重新提交失败'))
         }
       }, 300)
     })
   },
 
   getInterventions: (prescriptionId = null) => {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       setTimeout(() => {
-        let result = [...interventions]
-        if (prescriptionId) {
-          result = result.filter(i => i.prescriptionId === prescriptionId)
+        try {
+          let result = [...interventionData]
+          if (prescriptionId) {
+            result = result.filter(i => i.prescriptionId === prescriptionId)
+          }
+          resolve(result)
+        } catch (error) {
+          reject(new Error('获取干预记录失败'))
         }
-        resolve(result)
       }, 200)
     })
   },
 
   getStats: () => {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       setTimeout(() => {
-        resolve({
-          total: prescriptions.length,
-          pending: prescriptions.filter(p => p.status === 'pending').length,
-          approved: prescriptions.filter(p => p.status === 'approved').length,
-          rejected: prescriptions.filter(p => p.status === 'rejected').length,
-          dispensed: prescriptions.filter(p => p.status === 'dispensed').length,
-          interventions: interventions.length
-        })
+        try {
+          resolve({
+            total: prescriptionData.length,
+            pending: prescriptionData.filter(p => p.status === 'pending').length,
+            approved: prescriptionData.filter(p => p.status === 'approved').length,
+            rejected: prescriptionData.filter(p => p.status === 'rejected').length,
+            dispensed: prescriptionData.filter(p => p.status === 'dispensed').length,
+            interventions: interventionData.length
+          })
+        } catch (error) {
+          reject(new Error('获取统计数据失败'))
+        }
       }, 200)
     })
   },

@@ -1,24 +1,30 @@
 import React, { useState, useEffect } from 'react'
-import { ArrowLeft, User, Stethoscope, Pill, Check, X, Package, AlertTriangle, FileText } from 'lucide-react'
+import { ArrowLeft, User, Stethoscope, Pill, Check, X, Package, AlertTriangle, FileText, Edit2, Plus, Trash2 } from 'lucide-react'
 import { api } from '../services/api'
 import Loading from '../components/Loading'
 import WarningAlert from '../components/WarningAlert'
 import StatusTag from '../components/StatusTag'
 
-export default function PrescriptionDetail({ id, onBack }) {
+export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmacist', onUpdate }) {
   const [prescription, setPrescription] = useState(null)
   const [patient, setPatient] = useState(null)
   const [doctor, setDoctor] = useState(null)
   const [medicines, setMedicines] = useState([])
+  const [allMedicines, setAllMedicines] = useState([])
   const [auditor, setAuditor] = useState(null)
   const [dispenser, setDispenser] = useState(null)
   const [interventions, setInterventions] = useState([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [showAuditModal, setShowAuditModal] = useState(false)
   const [showRejectModal, setShowRejectModal] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
   const [rejectSuggestion, setRejectSuggestion] = useState('')
   const [processing, setProcessing] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
+  const [editItems, setEditItems] = useState([])
+  const [editDiagnosis, setEditDiagnosis] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
 
   useEffect(() => {
     loadData()
@@ -26,20 +32,26 @@ export default function PrescriptionDetail({ id, onBack }) {
 
   const loadData = async () => {
     setLoading(true)
+    setError(null)
     try {
       const p = await api.getPrescription(id)
       setPrescription(p)
+      setEditDiagnosis(p.diagnosis)
+      setEditItems(p.items.map(item => ({ ...item })))
 
-      const [pat, doc, medList, inters] = await Promise.all([
+      const [pat, doc, medList, inters, allMeds] = await Promise.all([
         api.getPatient(p.patientId),
         api.getDoctor(p.doctorId),
         Promise.all(p.items.map(item => api.getMedicine(item.medicineId))),
-        api.getInterventions(id)
+        api.getInterventions(id),
+        api.getMedicines()
       ])
 
       setPatient(pat)
       setDoctor(doc)
       setMedicines(medList)
+      setInterventions(inters)
+      setAllMedicines(allMeds)
 
       if (p.auditorId) {
         setAuditor(await api.getPharmacist(p.auditorId))
@@ -47,9 +59,8 @@ export default function PrescriptionDetail({ id, onBack }) {
       if (p.dispenserId) {
         setDispenser(await api.getPharmacist(p.dispenserId))
       }
-      setInterventions(inters)
     } catch (error) {
-      console.error(error)
+      setError(error.message)
     } finally {
       setLoading(false)
     }
@@ -59,10 +70,13 @@ export default function PrescriptionDetail({ id, onBack }) {
     setProcessing(true)
     try {
       await api.approvePrescription(id, 'PH001')
+      setSuccessMessage('处方审核通过')
+      setTimeout(() => setSuccessMessage(''), 3000)
       await loadData()
       setShowAuditModal(false)
+      if (onUpdate) onUpdate()
     } catch (error) {
-      alert('审核失败')
+      setError(error.message)
     } finally {
       setProcessing(false)
     }
@@ -70,18 +84,21 @@ export default function PrescriptionDetail({ id, onBack }) {
 
   const handleReject = async () => {
     if (!rejectReason.trim()) {
-      alert('请输入退回原因')
+      setError('请输入退回原因')
       return
     }
     setProcessing(true)
     try {
       await api.rejectPrescription(id, 'PH001', rejectReason, rejectSuggestion)
+      setSuccessMessage('处方已退回')
+      setTimeout(() => setSuccessMessage(''), 3000)
       await loadData()
       setShowRejectModal(false)
       setRejectReason('')
       setRejectSuggestion('')
+      if (onUpdate) onUpdate()
     } catch (error) {
-      alert('退回失败')
+      setError(error.message)
     } finally {
       setProcessing(false)
     }
@@ -91,19 +108,97 @@ export default function PrescriptionDetail({ id, onBack }) {
     setProcessing(true)
     try {
       await api.dispensePrescription(id, 'PH001')
+      setSuccessMessage('发药确认成功')
+      setTimeout(() => setSuccessMessage(''), 3000)
       await loadData()
+      if (onUpdate) onUpdate()
     } catch (error) {
-      alert('发药失败')
+      setError(error.message)
+    } finally {
+      setProcessing(false)
+    }
+  }
+
+  const handleAddMedicine = () => {
+    if (allMedicines.length > 0) {
+      setEditItems([...editItems, { medicineId: allMedicines[0].id, quantity: 1, remark: '' }])
+    }
+  }
+
+  const handleRemoveMedicine = (index) => {
+    const newItems = [...editItems]
+    newItems.splice(index, 1)
+    setEditItems(newItems)
+  }
+
+  const handleUpdateMedicine = (index, field, value) => {
+    const newItems = [...editItems]
+    newItems[index] = { ...newItems[index], [field]: value }
+    setEditItems(newItems)
+  }
+
+  const handleResubmit = async () => {
+    if (editItems.length === 0) {
+      setError('请至少添加一种药品')
+      return
+    }
+    if (!editDiagnosis.trim()) {
+      setError('请输入诊断信息')
+      return
+    }
+    setProcessing(true)
+    try {
+      await api.resubmitPrescription(id, editItems, editDiagnosis)
+      setSuccessMessage('处方已重新提交审核')
+      setTimeout(() => setSuccessMessage(''), 3000)
+      setIsEditing(false)
+      await loadData()
+      if (onUpdate) onUpdate()
+    } catch (error) {
+      setError(error.message)
     } finally {
       setProcessing(false)
     }
   }
 
   if (loading) return <Loading />
-  if (!prescription) return null
+  if (error) {
+    return (
+      <div style={{
+        padding: '40px 20px',
+        textAlign: 'center',
+        color: '#ff4d4f'
+      }}>
+        <AlertTriangle size={48} style={{ marginBottom: '16px' }} />
+        <p>{error}</p>
+        <button
+          onClick={loadData}
+          style={{
+            marginTop: '16px',
+            padding: '8px 20px',
+            backgroundColor: '#1890ff',
+            color: '#fff',
+            border: 'none',
+            borderRadius: '4px',
+            cursor: 'pointer'
+          }}
+        >
+          重试
+        </button>
+      </div>
+    )
+  }
+  if (!prescription) {
+    return (
+      <div style={{ padding: '40px 20px', textAlign: 'center', color: '#999' }}>
+        <FileText size={48} style={{ marginBottom: '16px', opacity: 0.4 }} />
+        <p>处方不存在</p>
+      </div>
+    )
+  }
 
   return (
-    <div style={{ padding: '24px 0' }}>
+    <div style={{ padding: '16px 0' }}>
       <button
         onClick={onBack}
         style={{
@@ -123,14 +218,49 @@ export default function PrescriptionDetail({ id, onBack }) {
         返回列表
       </button>
 
+      {successMessage && (
+        <div style={{
+          padding: '12px 16px',
+          backgroundColor: '#f6ffed',
+          border: '1px solid #b7eb8f',
+          borderRadius: '6px',
+          marginBottom: '16px',
+          color: '#52c41a',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px'
+        }}>
+          <Check size={16} />
+          {successMessage}
+        </div>
+      )}
+
+      {error && !processing && (
+        <div style={{
+          padding: '12px 16px',
+          backgroundColor: '#fff2f0',
+          border: '1px solid #ffccc7',
+          borderRadius: '6px',
+          marginBottom: '16px',
+          color: '#ff4d4f',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px'
+        }} onClick={() => setError(null)}
+        >
+          <X size={16} />
+          {error}
+        </div>
+      )}
+
       <div style={{
         backgroundColor: '#fff',
         borderRadius: '8px',
-        padding: '24px',
+        padding: '20px',
         marginBottom: '16px',
         boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
       }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
             <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#333', marginBottom: '8px' }}>
               处方 {prescription.id}
@@ -140,7 +270,7 @@ export default function PrescriptionDetail({ id, onBack }) {
           <span style={{ color: '#999', fontSize: '13px' }}>{prescription.createdAt}</span>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginBottom: '24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '24px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#e6f7ff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <User size={18} color="#1890ff" />
@@ -159,15 +289,6 @@ export default function PrescriptionDetail({ id, onBack }) {
               <div style={{ fontSize: '12px', color: '#999' }}>开方医生</div>
               <div style={{ fontWeight: 500, color: '#333' }}>{doctor?.name}</div>
               <div style={{ fontSize: '12px', color: '#666' }}>{doctor?.dept}</div>
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#fff7e6', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <FileText size={18} color="#fa8c16" />
-            </div>
-            <div>
-              <div style={{ fontSize: '12px', color: '#999' }}>诊断</div>
-              <div style={{ fontWeight: 500, color: '#333' }}>{prescription.diagnosis}</div>
             </div>
           </div>
         </div>
@@ -198,35 +319,254 @@ export default function PrescriptionDetail({ id, onBack }) {
           </div>
         )}
 
-        <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', marginBottom: '12px' }}>处方药品</h4>
-        <div style={{ display: 'grid', gap: '12px' }}>
-          {medicines.map((med, i) => (
-            <div key={med.id} style={{
-              padding: '16px',
-              backgroundColor: '#fafafa',
-              borderRadius: '6px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '16px'
-            }}>
-              <div style={{ width: '36px', height: '36px', borderRadius: '6px', backgroundColor: '#f6ffed', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Pill size={18} color="#52c41a" />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 500, color: '#333' }}>{med.name}</div>
-                <div style={{ fontSize: '12px', color: '#666' }}>
-                  {med.spec} | {med.dosage}
-                </div>
-                <div style={{ fontSize: '12px', color: '#999', marginTop: '4px' }}>
-                  数量：{prescription.items[i].quantity}盒
-                </div>
-              </div>
+        {isEditing ? (
+          <div>
+            <div style={{ marginBottom: '16px' }}>
+              <label style={{ display: 'block', fontSize: '13px', color: '#666', marginBottom: '6px' }}>
+                诊断 <span style={{ color: '#ff4d4f' }}>*</span>
+              </label>
+              <textarea
+                value={editDiagnosis}
+                onChange={e => setEditDiagnosis(e.target.value)}
+                placeholder="请输入诊断信息"
+                style={{
+                  width: '100%',
+                  padding: '10px 12px',
+                  border: '1px solid #d9d9d9',
+                  borderRadius: '4px',
+                  minHeight: '60px',
+                  fontSize: '14px',
+                  resize: 'vertical'
+                }}
+              />
             </div>
-          ))}
-        </div>
+
+            <div style={{ marginBottom: '16px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', margin: 0 }}>处方药品</h4>
+                <button
+                  onClick={handleAddMedicine}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '6px 12px',
+                    backgroundColor: '#f0f5ff',
+                    color: '#1890ff',
+                    border: 'none',
+                    borderRadius: '4px',
+                    cursor: 'pointer',
+                    fontSize: '13px'
+                  }}
+                >
+                  <Plus size={14} />添加药品
+                </button>
+              </div>
+
+              {editItems.length === 0 ? (
+                <div style={{ padding: '40px 20px', textAlign: 'center', color: '#999', backgroundColor: '#fafafa', borderRadius: '6px' }}>
+                  暂无药品，请点击上方按钮添加
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gap: '12px' }}>
+                  {editItems.map((item, i) => {
+                    const med = allMedicines.find(m => m.id === item.medicineId)
+                    return (
+                      <div key={i} style={{
+                        padding: '16px',
+                        backgroundColor: '#fafafa',
+                        borderRadius: '6px',
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '12px',
+                        alignItems: 'flex-start'
+                      }}>
+                        <div style={{ flex: 1, minWidth: '150px' }}>
+                          <label style={{ fontSize: '12px', color: '#999', marginBottom: '4px', display: 'block' }}>药品</label>
+                          <select
+                            value={item.medicineId}
+                            onChange={e => handleUpdateMedicine(i, 'medicineId', e.target.value)}
+                            style={{
+                              width: '100%',
+                              padding: '8px 10px',
+                              border: '1px solid #d9d9d9',
+                              borderRadius: '4px',
+                              fontSize: '14px'
+                            }}
+                          >
+                            {allMedicines.map(m => (
+                              <option key={m.id} value={m.id}>{m.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div style={{ minWidth: '80px' }}>
+                          <label style={{ fontSize: '12px', color: '#999', marginBottom: '4px', display: 'block' }}>数量</label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={item.quantity}
+                            onChange={e => handleUpdateMedicine(i, 'quantity', parseInt(e.target.value) || 1)}
+                            style={{
+                              width: '100%',
+                              padding: '8px 10px',
+                              border: '1px solid #d9d9d9',
+                              borderRadius: '4px',
+                              fontSize: '14px'
+                            }}
+                          />
+                        </div>
+                        <div style={{ flex: 1, minWidth: '150px' }}>
+                          <label style={{ fontSize: '12px', color: '#999', marginBottom: '4px', display: 'block' }}>备注</label>
+                          <input
+                            type="text"
+                            value={item.remark}
+                            onChange={e => handleUpdateMedicine(i, 'remark', e.target.value)}
+                            placeholder="选填"
+                            style={{
+                              width: '100%',
+                              padding: '8px 10px',
+                              border: '1px solid #d9d9d9',
+                              borderRadius: '4px',
+                              fontSize: '14px'
+                            }}
+                          />
+                        </div>
+                        <button
+                          onClick={() => handleRemoveMedicine(i)}
+                          style={{
+                            padding: '8px 12px',
+                            marginTop: '18px',
+                            backgroundColor: '#fff1f0',
+                            color: '#ff4d4f',
+                            border: 'none',
+                            borderRadius: '4px',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+              <button
+                onClick={() => {
+                  setIsEditing(false)
+                  setEditItems(prescription.items.map(item => ({ ...item })))
+                  setEditDiagnosis(prescription.diagnosis)
+                }}
+                style={{
+                  padding: '10px 20px',
+                  borderRadius: '6px',
+                  border: '1px solid #d9d9d9',
+                  backgroundColor: '#fff',
+                  color: '#666',
+                  cursor: 'pointer',
+                  fontSize: '14px'
+                }}
+              >
+                取消
+              </button>
+              <button
+                onClick={handleResubmit}
+                disabled={processing}
+                style={{
+                  padding: '10px 24px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  backgroundColor: processing ? '#d9d9d9' : '#1890ff',
+                  color: '#fff',
+                  cursor: processing ? 'not-allowed' : 'pointer',
+                  fontSize: '14px'
+                }}
+              >
+                {processing ? '提交中...' : '重新提交审核'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <div style={{ marginBottom: '16px' }}>
+              <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', marginBottom: '12px' }}>诊断</h4>
+              <p style={{ color: '#666', margin: 0 }}>{prescription.diagnosis}</p>
+            </div>
+
+            <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', marginBottom: '12px' }}>处方药品</h4>
+            {medicines.length === 0 ? (
+              <div style={{ padding: '40px 20px', textAlign: 'center', color: '#999', backgroundColor: '#fafafa', borderRadius: '6px' }}>
+                暂无药品信息
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gap: '12px' }}>
+                {medicines.map((med, i) => (
+                  <div key={med.id} style={{
+                    padding: '16px',
+                    backgroundColor: '#fafafa',
+                    borderRadius: '6px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '16px',
+                    flexWrap: 'wrap'
+                  }}>
+                    <div style={{ width: '36px', height: '36px', borderRadius: '6px', backgroundColor: '#f6ffed', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Pill size={18} color="#52c41a" />
+                    </div>
+                    <div style={{ flex: 1, minWidth: '200px' }}>
+                      <div style={{ fontWeight: 500, color: '#333' }}>{med.name}</div>
+                      <div style={{ fontSize: '12px', color: '#666' }}>
+                        {med.spec} | {med.dosage}
+                      </div>
+                      {prescription.items[i]?.remark && (
+                        <div style={{ fontSize: '12px', color: '#999', marginTop: '4px' }}>
+                          备注：{prescription.items[i].remark}
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '14px', color: '#333', fontWeight: 500 }}>
+                      x {prescription.items[i].quantity}盒
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {auditor && (
+      {prescription.status === 'rejected' && (
+        <div style={{
+          backgroundColor: '#fff',
+          borderRadius: '8px',
+          padding: '20px',
+          marginBottom: '16px',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+          borderLeft: '4px solid #ff4d4f'
+        }}>
+          <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#ff4d4f', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <AlertTriangle size={16} />
+            退回原因
+          </h4>
+          <p style={{ color: '#666', margin: '0 0 8px 0' }}>{prescription.rejectReason}</p>
+          {auditor && (
+            <p style={{ fontSize: '12px', color: '#999', margin: 0 }}>
+              退回药师：{auditor.name} | {prescription.rejectedAt}
+            </p>
+          )}
+          {interventions.length > 0 && interventions[0].suggestion && (
+            <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #f0f0f0' }}>
+              <p style={{ fontSize: '13px', color: '#52c41a', margin: 0 }}>
+                改进建议：{interventions[0].suggestion}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {auditor && prescription.status !== 'rejected' && (
         <div style={{
           backgroundColor: '#fff',
           borderRadius: '8px',
@@ -234,9 +574,7 @@ export default function PrescriptionDetail({ id, onBack }) {
           marginBottom: '16px',
           boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
         }}>
-          <div style={{ fontSize: '13px', color: '#999', marginBottom: '8px' }}>
-            {prescription.status === 'rejected' ? '退回信息' : '审核信息'}
-          </div>
+          <div style={{ fontSize: '13px', color: '#999', marginBottom: '8px' }}>审核信息</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: '#f6ffed', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <User size={16} color="#52c41a" />
@@ -244,15 +582,10 @@ export default function PrescriptionDetail({ id, onBack }) {
             <div>
               <div style={{ fontWeight: 500, color: '#333' }}>{auditor.name}</div>
               <div style={{ fontSize: '12px', color: '#666' }}>
-                {auditor.title} | {prescription.status === 'rejected' ? prescription.rejectedAt : prescription.approvedAt}
+                {auditor.title} | {prescription.approvedAt}
               </div>
             </div>
           </div>
-          {prescription.rejectReason && (
-            <div style={{ marginTop: '12px', padding: '12px', backgroundColor: '#fff2f0', borderRadius: '4px', fontSize: '13px', color: '#cf1322' }}>
-              退回原因：{prescription.rejectReason}
-            </div>
-          )}
         </div>
       )}
 
@@ -279,7 +612,7 @@ export default function PrescriptionDetail({ id, onBack }) {
         </div>
       )}
 
-      {interventions.length > 0 && (
+      {interventions.length > 0 && prescription.status !== 'rejected' && (
         <div style={{
           backgroundColor: '#fff',
           borderRadius: '8px',
@@ -298,12 +631,12 @@ export default function PrescriptionDetail({ id, onBack }) {
         </div>
       )}
 
-      {prescription.status === 'pending' && (
-        <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+      {currentRole === 'pharmacist' && prescription.status === 'pending' && (
+        <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           <button
             onClick={() => setShowRejectModal(true)}
             style={{
-              padding: '10px 24px',
+              padding: '10px 20px',
               borderRadius: '6px',
               border: '1px solid #ff4d4f',
               backgroundColor: '#fff',
@@ -320,7 +653,7 @@ export default function PrescriptionDetail({ id, onBack }) {
           <button
             onClick={() => setShowAuditModal(true)}
             style={{
-              padding: '10px 24px',
+              padding: '10px 20px',
               borderRadius: '6px',
               border: 'none',
               backgroundColor: '#52c41a',
@@ -337,7 +670,7 @@ export default function PrescriptionDetail({ id, onBack }) {
         </div>
       )}
 
-      {prescription.status === 'approved' && (
+      {currentRole === 'pharmacist' && prescription.status === 'approved' && (
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
           <button
             onClick={handleDispense}
@@ -355,7 +688,29 @@ export default function PrescriptionDetail({ id, onBack }) {
               gap: '6px'
             }}
           >
-            <Package size={16} /> 确认发药
+            <Package size={16} /> {processing ? '确认中...' : '确认发药'}
+          </button>
+        </div>
+      )}
+
+      {currentRole === 'doctor' && prescription.status === 'rejected' && !isEditing && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            onClick={() => setIsEditing(true)}
+            style={{
+              padding: '10px 24px',
+              borderRadius: '6px',
+              border: 'none',
+              backgroundColor: '#1890ff',
+              color: '#fff',
+              cursor: 'pointer',
+              fontSize: '14px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px'
+            }}
+          >
+            <Edit2 size={16} /> 修改处方并重新提交
           </button>
         </div>
       )}
@@ -371,14 +726,15 @@ export default function PrescriptionDetail({ id, onBack }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          zIndex: 1000
+          zIndex: 1000,
+          padding: '16px'
         }} onClick={() => setShowAuditModal(false)}>
           <div style={{
             backgroundColor: '#fff',
             borderRadius: '8px',
             padding: '24px',
-            width: '400px',
-            maxWidth: '90%'
+            width: '100%',
+            maxWidth: '400px'
           }} onClick={e => e.stopPropagation()}>
             <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>确认审核通过？</h3>
             <p style={{ color: '#666', marginBottom: '24px', fontSize: '14px' }}>
@@ -427,14 +783,15 @@ export default function PrescriptionDetail({ id, onBack }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          zIndex: 1000
+          zIndex: 1000,
+          padding: '16px'
         }} onClick={() => setShowRejectModal(false)}>
           <div style={{
             backgroundColor: '#fff',
             borderRadius: '8px',
             padding: '24px',
-            width: '460px',
-            maxWidth: '90%'
+            width: '100%',
+            maxWidth: '460px'
           }} onClick={e => e.stopPropagation()}>
             <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>退回处方</h3>
             <div style={{ marginBottom: '16px' }}>
