@@ -1,6 +1,11 @@
 const API_BASE = '/api';
 let currentPage = 'dashboard';
 let currentData = {};
+let filterState = {
+    studentRoute: '',
+    attendanceRoute: '',
+    attendanceDate: new Date().toISOString().split('T')[0]
+};
 
 document.addEventListener('DOMContentLoaded', () => {
     initNavigation();
@@ -240,7 +245,7 @@ function getStatusText(status) {
 }
 
 function getNotificationIcon(type) {
-    const map = { board: '✅', leave: '🚪', absent: '❌' };
+    const map = { board: '✅', leave: '🚪', absent: '❌', arrival: '📍' };
     return map[type] || '📢';
 }
 
@@ -513,10 +518,14 @@ async function deleteRoute(routeId) {
 }
 
 async function renderStudents(container) {
-    const [students, routes] = await Promise.all([
+    const [allStudents, routes] = await Promise.all([
         fetchData('/students'),
         fetchData('/routes')
     ]);
+    
+    const filteredStudents = filterState.studentRoute 
+        ? allStudents?.filter(s => s.routeId === filterState.studentRoute) 
+        : allStudents;
     
     container.innerHTML = `
         <div class="page-header">
@@ -527,17 +536,17 @@ async function renderStudents(container) {
         <div class="filters">
             <div class="filter-item">
                 <label class="filter-label">线路筛选：</label>
-                <select class="filter-select" id="routeFilter" onchange="renderPage()">
+                <select class="filter-select" id="studentRouteFilter" onchange="onStudentRouteFilterChange(this.value)">
                     <option value="">全部线路</option>
-                    ${routes?.map(r => `<option value="${r.id}">${r.name}</option>`).join('') || ''}
+                    ${routes?.map(r => `<option value="${r.id}" ${filterState.studentRoute === r.id ? 'selected' : ''}>${r.name}</option>`).join('') || ''}
                 </select>
             </div>
         </div>
         
-        ${!students || students.length === 0 ? `
+        ${!filteredStudents || filteredStudents.length === 0 ? `
             <div class="empty-state">
                 <div class="empty-state-icon">👨‍🎓</div>
-                <h3>暂无学生</h3>
+                <h3>${filterState.studentRoute ? '该线路暂无学生' : '暂无学生'}</h3>
                 <p>点击上方按钮添加学生信息</p>
             </div>
         ` : `
@@ -555,7 +564,7 @@ async function renderStudents(container) {
                         </tr>
                     </thead>
                     <tbody>
-                        ${students.map(student => {
+                        ${filteredStudents.map(student => {
                             const route = routes?.find(r => r.id === student.routeId);
                             return `
                                 <tr>
@@ -578,8 +587,13 @@ async function renderStudents(container) {
         `}
     `;
     
-    currentData.students = students;
+    currentData.students = allStudents;
     currentData.routes = routes;
+}
+
+function onStudentRouteFilterChange(routeId) {
+    filterState.studentRoute = routeId;
+    renderPage();
 }
 
 async function openStudentModal(studentId = null) {
@@ -686,9 +700,15 @@ async function renderAttendance(container) {
         fetchData('/leaves')
     ]);
     
-    const today = new Date().toISOString().split('T')[0];
-    const todayShifts = shifts?.filter(s => s.date === today) || [];
-    const selectedShiftId = currentData.selectedShift || (todayShifts[0]?.id);
+    const selectedDate = filterState.attendanceDate;
+    const selectedRoute = filterState.attendanceRoute;
+    
+    let filteredShifts = shifts?.filter(s => s.date === selectedDate) || [];
+    if (selectedRoute) {
+        filteredShifts = filteredShifts.filter(s => s.routeId === selectedRoute);
+    }
+    
+    const selectedShiftId = currentData.selectedShift || (filteredShifts[0]?.id);
     
     container.innerHTML = `
         <div class="page-header">
@@ -703,24 +723,25 @@ async function renderAttendance(container) {
                 <div class="filters">
                     <div class="filter-item">
                         <label class="filter-label">线路：</label>
-                        <select class="filter-select" id="attendanceRouteFilter" onchange="filterShifts()">
+                        <select class="filter-select" id="attendanceRouteFilter" onchange="onAttendanceRouteFilterChange(this.value)">
                             <option value="">全部线路</option>
-                            ${routes?.map(r => `<option value="${r.id}">${r.name}</option>`).join('') || ''}
+                            ${routes?.map(r => `<option value="${r.id}" ${selectedRoute === r.id ? 'selected' : ''}>${r.name}</option>`).join('') || ''}
                         </select>
                     </div>
                     <div class="filter-item">
                         <label class="filter-label">日期：</label>
-                        <input type="date" class="filter-select" id="attendanceDateFilter" value="${today}" onchange="filterShifts()">
+                        <input type="date" class="filter-select" id="attendanceDateFilter" value="${selectedDate}" onchange="onAttendanceDateFilterChange(this.value)">
                     </div>
                 </div>
                 
                 <div id="shiftsList">
-                    ${todayShifts.length === 0 ? `
+                    ${filteredShifts.length === 0 ? `
                         <div class="empty-state" style="padding: 2rem;">
                             <div class="empty-state-icon" style="font-size: 2rem;">📅</div>
                             <h3>暂无班次</h3>
+                            <p>${selectedDate} ${selectedRoute ? '所选线路' : ''}暂无安排班次</p>
                         </div>
-                    ` : todayShifts.map(shift => {
+                    ` : filteredShifts.map(shift => {
                         const route = routes?.find(r => r.id === shift.routeId);
                         const isSelected = shift.id === selectedShiftId;
                         const routeStudents = students?.filter(s => s.routeId === shift.routeId) || [];
@@ -742,14 +763,15 @@ async function renderAttendance(container) {
                                 </div>
                                 ${isSelected ? `
                                     <div style="margin-top: 1rem;">
-                                        <div style="margin-bottom: 1rem; display: flex; gap: 1rem;">
+                                        <div style="margin-bottom: 1rem; display: flex; gap: 1rem; flex-wrap: wrap;">
                                             <button class="btn btn-sm btn-success" onclick="markAllOnBoard('${shift.id}')">全部上车</button>
                                             <button class="btn btn-sm btn-warning" onclick="markAllAbsent('${shift.id}')">全部缺勤</button>
+                                            <button class="btn btn-sm btn-secondary" onclick="markAllArrived('${shift.id}')">全部到站</button>
                                         </div>
                                         <div class="student-grid">
                                             ${routeStudents.map(student => {
                                                 const attendance = shiftAttendances.find(a => a.studentId === student.id);
-                                                const isOnLeave = leaves?.some(l => l.studentId === student.id && l.date === today && l.status === 'approved');
+                                                const isOnLeave = leaves?.some(l => l.studentId === student.id && l.date === selectedDate && l.status === 'approved');
                                                 let statusClass = '';
                                                 let statusText = '未签到';
                                                 
@@ -793,6 +815,18 @@ async function renderAttendance(container) {
     currentData.leaves = leaves;
 }
 
+function onAttendanceRouteFilterChange(routeId) {
+    filterState.attendanceRoute = routeId;
+    currentData.selectedShift = null;
+    renderPage();
+}
+
+function onAttendanceDateFilterChange(date) {
+    filterState.attendanceDate = date;
+    currentData.selectedShift = null;
+    renderPage();
+}
+
 function selectShift(shiftId) {
     currentData.selectedShift = shiftId;
     renderPage();
@@ -805,6 +839,7 @@ async function toggleAttendance(shiftId, studentId, studentName, isOnLeave) {
     }
     
     const attendance = currentData.attendances?.find(a => a.shiftId === shiftId && a.studentId === studentId);
+    const shift = currentData.shifts?.find(s => s.id === shiftId);
     
     let newStatus;
     if (!attendance || attendance.status === 'absent') {
@@ -821,22 +856,34 @@ async function toggleAttendance(shiftId, studentId, studentName, isOnLeave) {
         await postData('/attendance', { shiftId, studentId, status: newStatus });
     }
     
+    const timeStr = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    
     if (newStatus === 'on_board') {
         await postData('/notifications', {
             studentId,
             type: 'board',
-            message: `${studentName} 已于 ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 上车`,
+            message: `${studentName} 已于 ${timeStr} 上车`,
             time: new Date().toISOString()
         });
         showToast(`${studentName} 已上车，通知已发送`, 'success');
     } else if (newStatus === 'left') {
-        await postData('/notifications', {
-            studentId,
-            type: 'leave',
-            message: `${studentName} 已于 ${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })} 下车`,
-            time: new Date().toISOString()
-        });
-        showToast(`${studentName} 已下车，通知已发送`, 'success');
+        if (shift && shift.type === 'morning') {
+            await postData('/notifications', {
+                studentId,
+                type: 'arrival',
+                message: `${studentName} 已到达学校`,
+                time: new Date().toISOString()
+            });
+            showToast(`${studentName} 已到站，到站提醒已发送`, 'info');
+        } else {
+            await postData('/notifications', {
+                studentId,
+                type: 'leave',
+                message: `${studentName} 已于 ${timeStr} 下车`,
+                time: new Date().toISOString()
+            });
+            showToast(`${studentName} 已下车，通知已发送`, 'success');
+        }
     } else if (newStatus === 'absent') {
         await postData('/notifications', {
             studentId,
@@ -853,10 +900,12 @@ async function toggleAttendance(shiftId, studentId, studentName, isOnLeave) {
 async function markAllOnBoard(shiftId) {
     const shift = currentData.shifts?.find(s => s.id === shiftId);
     const routeStudents = currentData.students?.filter(s => s.routeId === shift.routeId) || [];
-    const today = new Date().toISOString().split('T')[0];
+    const selectedDate = filterState.attendanceDate;
+    const timeStr = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+    let notifiedCount = 0;
     
     for (const student of routeStudents) {
-        const isOnLeave = currentData.leaves?.some(l => l.studentId === student.id && l.date === today && l.status === 'approved');
+        const isOnLeave = currentData.leaves?.some(l => l.studentId === student.id && l.date === selectedDate && l.status === 'approved');
         if (isOnLeave) continue;
         
         const attendance = currentData.attendances?.find(a => a.shiftId === shiftId && a.studentId === student.id);
@@ -866,20 +915,29 @@ async function markAllOnBoard(shiftId) {
             } else {
                 await postData('/attendance', { shiftId, studentId: student.id, status: 'on_board' });
             }
+            
+            await postData('/notifications', {
+                studentId: student.id,
+                type: 'board',
+                message: `${student.name} 已于 ${timeStr} 上车`,
+                time: new Date().toISOString()
+            });
+            notifiedCount++;
         }
     }
     
-    showToast('已全部标记为上车', 'success');
+    showToast(`已全部标记为上车，发送 ${notifiedCount} 条通知`, 'success');
     renderPage();
 }
 
 async function markAllAbsent(shiftId) {
     const shift = currentData.shifts?.find(s => s.id === shiftId);
     const routeStudents = currentData.students?.filter(s => s.routeId === shift.routeId) || [];
-    const today = new Date().toISOString().split('T')[0];
+    const selectedDate = filterState.attendanceDate;
+    let notifiedCount = 0;
     
     for (const student of routeStudents) {
-        const isOnLeave = currentData.leaves?.some(l => l.studentId === student.id && l.date === today && l.status === 'approved');
+        const isOnLeave = currentData.leaves?.some(l => l.studentId === student.id && l.date === selectedDate && l.status === 'approved');
         if (isOnLeave) continue;
         
         const attendance = currentData.attendances?.find(a => a.shiftId === shiftId && a.studentId === student.id);
@@ -889,17 +947,49 @@ async function markAllAbsent(shiftId) {
             } else {
                 await postData('/attendance', { shiftId, studentId: student.id, status: 'absent' });
             }
+            
+            await postData('/notifications', {
+                studentId: student.id,
+                type: 'absent',
+                message: `${student.name} 今日缺勤，请确认`,
+                time: new Date().toISOString()
+            });
+            notifiedCount++;
         }
     }
     
-    showToast('已全部标记为缺勤', 'warning');
+    showToast(`已全部标记为缺勤，发送 ${notifiedCount} 条异常通知`, 'warning');
     renderPage();
 }
 
-function filterShifts() {
-    currentData.selectedShift = null;
+async function markAllArrived(shiftId) {
+    const shift = currentData.shifts?.find(s => s.id === shiftId);
+    const routeStudents = currentData.students?.filter(s => s.routeId === shift.routeId) || [];
+    const selectedDate = filterState.attendanceDate;
+    let notifiedCount = 0;
+    
+    for (const student of routeStudents) {
+        const isOnLeave = currentData.leaves?.some(l => l.studentId === student.id && l.date === selectedDate && l.status === 'approved');
+        if (isOnLeave) continue;
+        
+        const attendance = currentData.attendances?.find(a => a.shiftId === shiftId && a.studentId === student.id);
+        if (attendance && attendance.status === 'on_board') {
+            await putData(`/attendance/${attendance.id}`, { status: 'left' });
+            
+            await postData('/notifications', {
+                studentId: student.id,
+                type: 'arrival',
+                message: `${student.name} 已到达学校`,
+                time: new Date().toISOString()
+            });
+            notifiedCount++;
+        }
+    }
+    
+    showToast(`已全部标记为到站，发送 ${notifiedCount} 条到站提醒`, 'info');
     renderPage();
 }
+
 
 async function renderLeaves(container) {
     const [leaves, students] = await Promise.all([

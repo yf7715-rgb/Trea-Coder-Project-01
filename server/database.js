@@ -61,11 +61,14 @@ function initSampleData() {
   ];
 
   notifications = [
-    { id: 'n1', studentId: 's1', type: 'board', message: '小明已于 07:05 上车', time: '2026-05-15T07:05:00Z', read: true, createdAt: new Date().toISOString() },
-    { id: 'n2', studentId: 's2', type: 'board', message: '小红已于 07:10 上车', time: '2026-05-15T07:10:00Z', read: true, createdAt: new Date().toISOString() },
-    { id: 'n3', studentId: 's3', type: 'absent', message: '小华今日缺勤，请确认', time: '2026-05-15T07:30:00Z', read: false, createdAt: new Date().toISOString() },
-    { id: 'n4', studentId: 's5', type: 'leave', message: '小张已于 16:40 下车', time: '2026-05-15T16:40:00Z', read: false, createdAt: new Date().toISOString() }
-  ];
+        { id: 'n1', studentId: 's1', type: 'board', message: '小明已于 07:05 上车', time: '2026-05-15T07:05:00Z', read: true, createdAt: new Date().toISOString() },
+        { id: 'n2', studentId: 's2', type: 'board', message: '小红已于 07:10 上车', time: '2026-05-15T07:10:00Z', read: true, createdAt: new Date().toISOString() },
+        { id: 'n3', studentId: 's3', type: 'absent', message: '小华今日缺勤，请确认', time: '2026-05-15T07:30:00Z', read: false, createdAt: new Date().toISOString() },
+        { id: 'n4', studentId: 's5', type: 'leave', message: '小张已于 16:40 下车', time: '2026-05-15T16:40:00Z', read: false, createdAt: new Date().toISOString() },
+        { id: 'n5', studentId: 's1', type: 'arrival', message: '小明已到达学校', time: '2026-05-15T07:45:00Z', read: true, createdAt: new Date().toISOString() },
+        { id: 'n6', studentId: 's2', type: 'arrival', message: '小红已到达学校', time: '2026-05-15T07:45:00Z', read: true, createdAt: new Date().toISOString() },
+        { id: 'n7', studentId: 's4', type: 'arrival', message: '小李已到达学校', time: '2026-05-15T07:50:00Z', read: false, createdAt: new Date().toISOString() }
+    ];
 }
 
 initSampleData();

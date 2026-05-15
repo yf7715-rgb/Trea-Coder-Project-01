@@ -557,6 +557,7 @@ tr:hover {
 .notification-icon.board { background: #c6f6d5; }
 .notification-icon.leave { background: #bee3f8; }
 .notification-icon.absent { background: #fed7d7; }
+.notification-icon.arrival { background: #fef3c7; }
 
 .notification-content {
     flex: 1;
