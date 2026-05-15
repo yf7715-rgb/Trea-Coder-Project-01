@@ -32,6 +32,7 @@ export function seedDatabase() {
       ['R003', '王五', '13800138003', 'wangwu@email.com', '北京市西城区XX街道XX号', 5, 0],
       ['R004', '赵六', '13800138004', 'zhaoliu@email.com', '北京市东城区XX街道XX号', 5, 3],
       ['R005', '孙七', '13800138005', 'sunqi@email.com', '北京市丰台区XX街道XX号', 5, 1],
+      ['R006', '周八', null, 'zhouba@email.com', '北京市石景山区XX街道XX号', 5, 1],
     ];
     
     for (const reader of readers) {
@@ -57,7 +58,8 @@ export function seedDatabase() {
       [6, 1, dayjs().subtract(10, 'day').format('YYYY-MM-DD'), dayjs().add(20, 'day').format('YYYY-MM-DD'), null, 'borrowed', 1],
       [2, 2, dayjs().subtract(3, 'day').format('YYYY-MM-DD'), dayjs().add(27, 'day').format('YYYY-MM-DD'), null, 'borrowed', 0],
       [3, 4, dayjs().subtract(15, 'day').format('YYYY-MM-DD'), dayjs().add(15, 'day').format('YYYY-MM-DD'), null, 'borrowed', 0],
-      [5, 4, dayjs().subtract(20, 'day').format('YYYY-MM-DD'), dayjs().subtract(20, 'day').add(30, 'day').format('YYYY-MM-DD'), null, 'overdue', 0],
+      [5, 4, dayjs().subtract(45, 'day').format('YYYY-MM-DD'), dayjs().subtract(15, 'day').format('YYYY-MM-DD'), null, 'borrowed', 0],
+      [7, 6, dayjs().subtract(40, 'day').format('YYYY-MM-DD'), dayjs().subtract(10, 'day').format('YYYY-MM-DD'), null, 'borrowed', 0],
       [10, 4, dayjs().subtract(8, 'day').format('YYYY-MM-DD'), dayjs().add(22, 'day').format('YYYY-MM-DD'), null, 'borrowed', 0],
       [8, 5, dayjs().subtract(12, 'day').format('YYYY-MM-DD'), dayjs().add(18, 'day').format('YYYY-MM-DD'), null, 'borrowed', 0],
       [4, 3, dayjs().subtract(40, 'day').format('YYYY-MM-DD'), dayjs().subtract(10, 'day').format('YYYY-MM-DD'), dayjs().subtract(5, 'day').format('YYYY-MM-DD'), 'returned', 0],

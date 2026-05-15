@@ -82,7 +82,15 @@ export default function OverduePage() {
 
   const handleReminder = (record: OverdueRecord) => {
     setSelectedRecord(record);
-    setReminderForm({ type: 'phone', note: '' });
+    let defaultType = 'message';
+    if (record.phone && record.email) {
+      defaultType = 'phone';
+    } else if (record.email) {
+      defaultType = 'email';
+    } else if (record.phone) {
+      defaultType = 'phone';
+    }
+    setReminderForm({ type: defaultType, note: '' });
     setShowReminderModal(true);
   };
 
@@ -365,9 +373,9 @@ export default function OverduePage() {
               onChange={(e) => setReminderForm({ ...reminderForm, type: e.target.value })}
               className="input"
             >
-              <option value="phone">电话提醒</option>
+              <option value="phone" disabled={!selectedRecord?.phone}>电话提醒 {!selectedRecord?.phone && '(无电话)'}</option>
               <option value="message">消息提醒</option>
-              <option value="email">邮件提醒</option>
+              <option value="email" disabled={!selectedRecord?.email}>邮件提醒 {!selectedRecord?.email && '(无邮箱)'}</option>
             </select>
           </div>
           <div>
