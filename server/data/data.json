@@ -102,23 +102,6 @@
       "deadline": "2026-05-13",
       "photos": [],
       "createdAt": "2026-05-10"
-    },
-    {
-      "id": "HZ977636608",
-      "planId": "IP977633095",
-      "title": "消防通道堵塞",
-      "description": "C区仓库消防通道被建筑材料堆放堵塞",
-      "area": "C区仓库",
-      "riskLevel": "high",
-      "discoverer": "李安全",
-      "discovererRole": "安全员",
-      "discoverDate": "2026-05-15",
-      "responsiblePerson": "赵班长",
-      "responsiblePersonRole": "施工班组长",
-      "deadline": "2026-05-18",
-      "status": "closed",
-      "photos": [],
-      "createdAt": "2026-05-15"
     }
   ],
   "rectifications": [
@@ -129,8 +112,8 @@
       "rectifier": "陈施工",
       "rectifierRole": "施工班组长",
       "submitDate": "2026-05-15",
-      "photos": [],
       "status": "pending_review",
+      "photos": [],
       "createdAt": "2026-05-15"
     },
     {
@@ -140,8 +123,8 @@
       "rectifier": "赵班长",
       "rectifierRole": "施工班组长",
       "submitDate": "2026-05-14",
-      "photos": [],
       "status": "approved",
+      "photos": [],
       "createdAt": "2026-05-14"
     },
     {
@@ -151,21 +134,9 @@
       "rectifier": "孙施工",
       "rectifierRole": "施工班组长",
       "submitDate": "2026-05-12",
-      "photos": [],
       "status": "rejected",
       "rejectReason": "整改措施不具体，未明确完成时间",
       "createdAt": "2026-05-12"
-    },
-    {
-      "id": "RT977638702",
-      "hazardId": "HZ977636608",
-      "description": "已清理通道堆放的建筑材料，确保通道畅通",
-      "rectifier": "赵班长",
-      "rectifierRole": "施工班组长",
-      "submitDate": "2026-05-15",
-      "status": "approved",
-      "photos": [],
-      "createdAt": "2026-05-15"
     }
   ],
   "reviews": [
@@ -179,17 +150,6 @@
       "reviewerRole": "安全员",
       "reviewDate": "2026-05-14",
       "createdAt": "2026-05-14"
-    },
-    {
-      "id": "RV977640558",
-      "rectificationId": "RT977638702",
-      "hazardId": "HZ977636608",
-      "result": "pass",
-      "description": "整改合格，消防通道已畅通",
-      "reviewer": "李安全",
-      "reviewerRole": "安全员",
-      "reviewDate": "2026-05-15",
-      "createdAt": "2026-05-15"
     }
   ],
   "users": [
