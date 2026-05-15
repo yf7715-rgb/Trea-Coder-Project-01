@@ -964,6 +964,12 @@ async function markAllAbsent(shiftId) {
 
 async function markAllArrived(shiftId) {
     const shift = currentData.shifts?.find(s => s.id === shiftId);
+    
+    if (!shift || shift.type !== 'morning') {
+        showToast('到站提醒仅早班可用', 'warning');
+        return;
+    }
+    
     const routeStudents = currentData.students?.filter(s => s.routeId === shift.routeId) || [];
     const selectedDate = filterState.attendanceDate;
     let notifiedCount = 0;
