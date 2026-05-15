@@ -15,7 +15,9 @@ router.get('/dashboard', (req: Request, res: Response) => {
   const pickingOrders = orders.filter(o => o.status === OrderStatus.PICKING).length;
   const pickedOrders = orders.filter(o => o.status === OrderStatus.PICKED).length;
   const reviewedOrders = orders.filter(o => o.status === OrderStatus.REVIEWING).length;
-  const completedOrders = orders.filter(o => o.status === OrderStatus.COMPLETED).length;
+  const packedOrders = orders.filter(o => o.status === OrderStatus.PACKED).length;
+  const shippedOrders = orders.filter(o => o.status === OrderStatus.SHIPPED).length;
+  const cancelledOrders = orders.filter(o => o.status === OrderStatus.CANCELLED).length;
   const exceptionOrders = orders.filter(o => o.status === OrderStatus.EXCEPTION).length;
   const pendingTasks = tasks.filter(t => t.status === TaskStatus.PENDING).length;
   const pickingTasks = tasks.filter(t => t.status === TaskStatus.PICKING).length;
@@ -29,7 +31,9 @@ router.get('/dashboard', (req: Request, res: Response) => {
       pickingOrders,
       pickedOrders,
       reviewedOrders,
-      completedOrders,
+      packedOrders,
+      shippedOrders,
+      cancelledOrders,
       exceptionOrders,
       pendingTasks,
       pickingTasks,
@@ -460,9 +464,9 @@ router.post('/reviews/:id/resolve', (req: Request, res: Response) => {
   if (solution === 'continue') {
     // 继续流程，更新为待打包状态
     storage.updateOrderStatus(review.orderId, OrderStatus.REVIEWING);
-  } else if (solution === 'cancel') {
-    // 取消订单
-    storage.updateOrderStatus(review.orderId, OrderStatus.EXCEPTION);
+  } else if (solution === 'cancel' || solution === 'other') {
+    // 取消订单或其他处理，更新为明确终态：已取消
+    storage.updateOrderStatus(review.orderId, OrderStatus.CANCELLED);
   }
 
   res.json({ success: true, message: '差异已处理' });
@@ -523,13 +527,17 @@ router.post('/packages', (req: Request, res: Response) => {
 
   storage.updateOrderStatus(orderId, OrderStatus.PACKED);
 
-  // 检查波次是否所有订单都已打包
+  // 检查波次是否所有订单都已处理完成（已打包、已出库或已取消）
   const wave = storage.getWaveById(waveId);
   if (wave) {
     const orders = storage.getOrders().filter(o => wave.orderIds.includes(o.id));
-    const allPacked = orders.every(o => o.status === OrderStatus.PACKED || o.status === OrderStatus.SHIPPED || o.status === OrderStatus.COMPLETED);
+    const allCompleted = orders.every(o => 
+      o.status === OrderStatus.PACKED || 
+      o.status === OrderStatus.SHIPPED || 
+      o.status === OrderStatus.CANCELLED
+    );
     
-    if (allPacked) {
+    if (allCompleted) {
       storage.updateWave(waveId, {
         status: WaveStatus.COMPLETED,
         completedAt: new Date().toISOString(),

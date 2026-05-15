@@ -31,7 +31,9 @@ const Dashboard: React.FC = () => {
   const statCards = [
     { label: '待处理订单', value: stats?.pendingOrders || 0, color: 'bg-yellow-500', icon: 'pending' },
     { label: '拣货中订单', value: stats?.pickingOrders || 0, color: 'bg-purple-500', icon: 'picking' },
-    { label: '已完成订单', value: stats?.completedOrders || 0, color: 'bg-green-500', icon: 'completed' },
+    { label: '已打包订单', value: stats?.packedOrders || 0, color: 'bg-teal-500', icon: 'packed' },
+    { label: '已出库订单', value: stats?.shippedOrders || 0, color: 'bg-emerald-500', icon: 'shipped' },
+    { label: '已取消订单', value: stats?.cancelledOrders || 0, color: 'bg-gray-500', icon: 'cancelled' },
     { label: '异常订单', value: stats?.exceptionOrders || 0, color: 'bg-red-500', icon: 'exception' },
     { label: '进行中波次', value: stats?.activeWaves || 0, color: 'bg-blue-500', icon: 'waves' },
     { label: '待处理缺货', value: stats?.openShortages || 0, color: 'bg-orange-500', icon: 'shortage' },
@@ -51,10 +53,23 @@ const Dashboard: React.FC = () => {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
           </svg>
         );
-      case 'completed':
+      case 'packed':
         return (
           <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+        );
+      case 'shipped':
+        return (
+          <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
+          </svg>
+        );
+      case 'cancelled':
+        return (
+          <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         );
       case 'exception':

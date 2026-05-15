@@ -215,7 +215,11 @@ const ReviewPack: React.FC = () => {
   );
 
   const completedOrders = orders.filter(o => 
-    o.status === OrderStatus.PACKED || o.status === OrderStatus.SHIPPED || o.status === OrderStatus.COMPLETED
+    o.status === OrderStatus.PACKED || o.status === OrderStatus.SHIPPED
+  );
+
+  const cancelledOrders = orders.filter(o => 
+    o.status === OrderStatus.CANCELLED
   );
 
   const discrepancyReviews = reviews.filter(r => 
@@ -524,8 +528,8 @@ const ReviewPack: React.FC = () => {
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
           {exceptionOrders.length === 0 ? (
             <EmptyState
-              title="暂无异常订单"
-              description="系统中没有异常订单"
+              title="暂无待处理异常订单"
+              description="系统中没有待处理的异常订单"
             />
           ) : (
             <div className="overflow-x-auto">
@@ -572,6 +576,50 @@ const ReviewPack: React.FC = () => {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {cancelledOrders.length > 0 && (
+            <div className="mt-6 border-t border-gray-100 pt-6">
+              <h3 className="text-lg font-medium text-gray-900 mb-4">已取消订单</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">订单号</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">客户</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">商品数</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">创建时间</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {cancelledOrders.map((order) => (
+                      <tr key={order.id} className="hover:bg-gray-50">
+                        <td className="px-6 py-4">
+                          <span className="font-medium text-gray-900">{order.orderNo}</span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="text-sm text-gray-900">{order.customerName}</span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="text-sm text-gray-900">{order.items.length} 件</span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <StatusBadge status={order.status} />
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-500">
+                          {new Date(order.createdAt).toLocaleString('zh-CN')}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="text-sm text-gray-400">-</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>

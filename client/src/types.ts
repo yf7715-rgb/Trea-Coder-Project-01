@@ -5,8 +5,8 @@ export enum OrderStatus {
   PICKED = 'picked',
   REVIEWING = 'reviewing',
   PACKED = 'packed',
-  COMPLETED = 'completed',
   SHIPPED = 'shipped',
+  CANCELLED = 'cancelled',
   EXCEPTION = 'exception'
 }
 
