@@ -5,6 +5,8 @@ import Loading from '../components/Loading'
 import EmptyState from '../components/EmptyState'
 import StatusTag from '../components/StatusTag'
 
+const { appConfig, fallbackTexts } = api
+
 export default function PrescriptionList({ onView, currentRole = 'pharmacist', refreshKey = 0 }) {
   const [prescriptions, setPrescriptions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -65,7 +67,7 @@ export default function PrescriptionList({ onView, currentRole = 'pharmacist', r
             cursor: 'pointer'
           }}
         >
-          重试
+          {appConfig.retry}
         </button>
       </div>
     )
@@ -103,7 +105,7 @@ export default function PrescriptionList({ onView, currentRole = 'pharmacist', r
       </div>
 
       {prescriptions.length === 0 ? (
-        <EmptyState message="暂无处方数据" />
+        <EmptyState message={appConfig.emptyPrescriptions} />
       ) : (
         <div style={{ display: 'grid', gap: '12px' }}>
           {prescriptions.map(p => (
@@ -181,7 +183,7 @@ export default function PrescriptionList({ onView, currentRole = 'pharmacist', r
                   fontSize: '12px',
                   color: '#cf1322'
                 }}>
-                  ⚠️ {p.rejectReason || '已被退回，请修改后重新提交'}
+                  ⚠️ {p.rejectReason || fallbackTexts.defaultRejectReason}
                 </div>
               )}
             </div>

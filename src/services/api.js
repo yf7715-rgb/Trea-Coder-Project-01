@@ -1,4 +1,4 @@
-import { prescriptions, interventions, patients, medicines, doctors, pharmacists, statusMap } from '../data/mockData.js'
+import { prescriptions, interventions, patients, medicines, doctors, pharmacists, statusMap, appConfig, fallbackTexts } from '../data/mockData.js'
 
 let prescriptionData = [...prescriptions]
 let interventionData = [...interventions]
@@ -379,5 +379,7 @@ export const api = {
     })
   },
 
-  statusMap
+  statusMap,
+  appConfig,
+  fallbackTexts
 }

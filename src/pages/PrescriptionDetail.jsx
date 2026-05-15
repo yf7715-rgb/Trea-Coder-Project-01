@@ -5,6 +5,8 @@ import Loading from '../components/Loading'
 import WarningAlert from '../components/WarningAlert'
 import StatusTag from '../components/StatusTag'
 
+const { appConfig, fallbackTexts } = api
+
 const statusIconMap = {
   pending: Clock,
   approved: Check,
@@ -65,7 +67,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
     setProcessing(true)
     try {
       await api.approvePrescription(id, 'PH001')
-      setSuccessMessage('处方审核通过')
+      setSuccessMessage(appConfig.successApprove)
       setTimeout(() => setSuccessMessage(''), 3000)
       await loadData()
       setShowAuditModal(false)
@@ -79,13 +81,13 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
 
   const handleReject = async () => {
     if (!rejectReason.trim()) {
-      setError('请输入退回原因')
+      setError(appConfig.pleaseEnterRejectReason)
       return
     }
     setProcessing(true)
     try {
       await api.rejectPrescription(id, 'PH001', rejectReason, rejectSuggestion)
-      setSuccessMessage('处方已退回')
+      setSuccessMessage(appConfig.successReject)
       setTimeout(() => setSuccessMessage(''), 3000)
       await loadData()
       setShowRejectModal(false)
@@ -103,7 +105,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
     setProcessing(true)
     try {
       await api.dispensePrescription(id, 'PH001')
-      setSuccessMessage('发药确认成功')
+      setSuccessMessage(appConfig.successDispense)
       setTimeout(() => setSuccessMessage(''), 3000)
       await loadData()
       if (onUpdate) onUpdate()
@@ -134,17 +136,17 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
 
   const handleResubmit = async () => {
     if (editItems.length === 0) {
-      setError('请至少添加一种药品')
+      setError(appConfig.pleaseAddMedicine)
       return
     }
     if (!editDiagnosis.trim()) {
-      setError('请输入诊断信息')
+      setError(appConfig.pleaseEnterDiagnosis)
       return
     }
     setProcessing(true)
     try {
       await api.resubmitPrescription(id, editItems, editDiagnosis, prescription.doctorId)
-      setSuccessMessage('处方已重新提交审核')
+      setSuccessMessage(appConfig.successResubmit)
       setTimeout(() => setSuccessMessage(''), 3000)
       setIsEditing(false)
       await loadData()
@@ -178,7 +180,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
             cursor: 'pointer'
           }}
         >
-          重试
+          {appConfig.retry}
         </button>
       </div>
     )
@@ -187,7 +189,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
     return (
       <div style={{ padding: '40px 20px', textAlign: 'center', color: '#999' }}>
         <AlertTriangle size={48} style={{ marginBottom: '16px', opacity: 0.4 }} />
-        <p>处方不存在</p>
+        <p>{appConfig.prescriptionNotFound}</p>
       </div>
     )
   }
@@ -210,7 +212,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
         }}
       >
         <ArrowLeft size={16} />
-        返回列表
+        {appConfig.backToList}
       </button>
 
       {successMessage && (
@@ -259,7 +261,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
               <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#333', margin: 0 }}>
-                处方 {prescription.id}
+                {appConfig.prescriptionId} {prescription.id}
               </h2>
               {prescription.version > 1 && (
                 <span style={{
@@ -279,7 +281,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
             <div style={{ color: '#999', fontSize: '13px' }}>{prescription.createdAt}</div>
             {prescription.resubmitCount > 0 && (
               <div style={{ color: '#faad14', fontSize: '12px', marginTop: '4px' }}>
-                已重新提交 {prescription.resubmitCount} 次
+                {appConfig.resubmitCount.replace('{count}', prescription.resubmitCount)}
               </div>
             )}
           </div>
@@ -291,7 +293,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
               <User size={18} color="#1890ff" />
             </div>
             <div>
-              <div style={{ fontSize: '12px', color: '#999' }}>患者</div>
+              <div style={{ fontSize: '12px', color: '#999' }}>{appConfig.patient}</div>
               <div style={{ fontWeight: 500, color: '#333' }}>{patient?.name}</div>
               <div style={{ fontSize: '12px', color: '#666' }}>{patient?.gender}，{patient?.age}岁</div>
             </div>
@@ -301,7 +303,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
               <User size={18} color="#2f54eb" />
             </div>
             <div>
-              <div style={{ fontSize: '12px', color: '#999' }}>开方医生</div>
+              <div style={{ fontSize: '12px', color: '#999' }}>{appConfig.doctor}</div>
               <div style={{ fontWeight: 500, color: '#333' }}>{doctor?.name}</div>
               <div style={{ fontSize: '12px', color: '#666' }}>{doctor?.dept}</div>
             </div>
@@ -338,12 +340,12 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
           <div>
             <div style={{ marginBottom: '16px' }}>
               <label style={{ display: 'block', fontSize: '13px', color: '#666', marginBottom: '6px' }}>
-                诊断 <span style={{ color: '#ff4d4f' }}>*</span>
+                {appConfig.diagnosis} <span style={{ color: '#ff4d4f' }}>*</span>
               </label>
               <textarea
                 value={editDiagnosis}
                 onChange={e => setEditDiagnosis(e.target.value)}
-                placeholder="请输入诊断信息"
+                placeholder={appConfig.pleaseEnterDiagnosis}
                 style={{
                   width: '100%',
                   padding: '10px 12px',
@@ -358,7 +360,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
 
             <div style={{ marginBottom: '16px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', margin: 0 }}>处方药品</h4>
+                <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', margin: 0 }}>{appConfig.medicines}</h4>
                 <button
                   onClick={handleAddMedicine}
                   style={{
@@ -377,13 +379,13 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M8 3.33331V12.6666M3.33331 8H12.6666" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                   </svg>
-                  添加药品
+                  {appConfig.addMedicine}
                 </button>
               </div>
 
               {editItems.length === 0 ? (
                 <div style={{ padding: '40px 20px', textAlign: 'center', color: '#999', backgroundColor: '#fafafa', borderRadius: '6px' }}>
-                  暂无药品，请点击上方按钮添加
+                  {appConfig.noData}
                 </div>
               ) : (
                 <div style={{ display: 'grid', gap: '12px' }}>
@@ -400,7 +402,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
                         alignItems: 'flex-start'
                       }}>
                         <div style={{ flex: 1, minWidth: '150px' }}>
-                          <label style={{ fontSize: '12px', color: '#999', marginBottom: '4px', display: 'block' }}>药品</label>
+                          <label style={{ fontSize: '12px', color: '#999', marginBottom: '4px', display: 'block' }}>{appConfig.medicines}</label>
                           <select
                             value={item.medicineId}
                             onChange={e => handleUpdateMedicine(i, 'medicineId', e.target.value)}
@@ -418,7 +420,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
                           </select>
                         </div>
                         <div style={{ minWidth: '80px' }}>
-                          <label style={{ fontSize: '12px', color: '#999', marginBottom: '4px', display: 'block' }}>数量</label>
+                          <label style={{ fontSize: '12px', color: '#999', marginBottom: '4px', display: 'block' }}>{appConfig.quantity}</label>
                           <input
                             type="number"
                             min="1"
@@ -434,7 +436,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
                           />
                         </div>
                         <div style={{ flex: 1, minWidth: '150px' }}>
-                          <label style={{ fontSize: '12px', color: '#999', marginBottom: '4px', display: 'block' }}>备注</label>
+                          <label style={{ fontSize: '12px', color: '#999', marginBottom: '4px', display: 'block' }}>{appConfig.remark}</label>
                           <input
                             type="text"
                             value={item.remark}
@@ -489,7 +491,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
                   fontSize: '14px'
                 }}
               >
-                取消
+                {appConfig.cancel}
               </button>
               <button
                 onClick={handleResubmit}
@@ -504,21 +506,21 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
                   fontSize: '14px'
                 }}
               >
-                {processing ? '提交中...' : '重新提交审核'}
+                {processing ? '提交中...' : appConfig.resubmit}
               </button>
             </div>
           </div>
         ) : (
           <div>
             <div style={{ marginBottom: '16px' }}>
-              <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', marginBottom: '12px' }}>诊断</h4>
+              <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', marginBottom: '12px' }}>{appConfig.diagnosis}</h4>
               <p style={{ color: '#666', margin: 0 }}>{prescription.diagnosis}</p>
             </div>
 
-            <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', marginBottom: '12px' }}>处方药品</h4>
+            <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', marginBottom: '12px' }}>{appConfig.medicines}</h4>
             {medicines.length === 0 ? (
               <div style={{ padding: '40px 20px', textAlign: 'center', color: '#999', backgroundColor: '#fafafa', borderRadius: '6px' }}>
-                暂无药品信息
+                {appConfig.noData}
               </div>
             ) : (
               <div style={{ display: 'grid', gap: '12px' }}>
@@ -542,7 +544,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
                       </div>
                       {prescription.items[i]?.remark && (
                         <div style={{ fontSize: '12px', color: '#999', marginTop: '4px' }}>
-                          备注：{prescription.items[i].remark}
+                          {appConfig.remark}：{prescription.items[i].remark}
                         </div>
                       )}
                     </div>
@@ -567,7 +569,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
         }}>
           <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Activity size={16} color="#1890ff" />
-            处方状态时间线
+            {appConfig.timeline}
           </h4>
           <div style={{ position: 'relative' }}>
             <div style={{
@@ -637,7 +639,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
               gap: '6px'
             }}
           >
-            <X size={16} /> 退回修改
+            <X size={16} /> {appConfig.reject}
           </button>
           <button
             onClick={() => setShowAuditModal(true)}
@@ -654,7 +656,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
               gap: '6px'
             }}
           >
-            <Check size={16} /> 审核通过
+            <Check size={16} /> {appConfig.approve}
           </button>
         </div>
       )}
@@ -677,7 +679,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
               gap: '6px'
             }}
           >
-            <Package size={16} /> {processing ? '确认中...' : '确认发药'}
+            <Package size={16} /> {processing ? '确认中...' : appConfig.dispense}
           </button>
         </div>
       )}
@@ -703,7 +705,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
               <path d="M13.1956 2.80442C13.4559 2.54408 13.7653 2.34165 14.1061 2.20821C14.4469 2.07477 14.8114 2.0127 15.1783 2.02571C15.5452 2.03872 15.9054 2.12646 16.2338 2.28402C16.5622 2.44158 16.8519 2.66628 17.0835 2.94385C17.3151 3.22141 17.483 3.54481 17.5771 3.89074C17.6712 4.23668 17.6894 4.59717 17.6305 4.94791C17.5716 5.29865 17.4376 5.63076 17.2375 5.92157L10.618 12.541C10.4808 12.6782 10.3169 12.785 10.1358 12.8542C9.95473 12.9233 9.76066 12.9536 9.56556 12.943L6.20002 12.743L5.99999 9.37748C6.00029 9.18226 6.03042 8.98802 6.09939 8.80679C6.16836 8.62556 6.27491 8.46144 6.41199 8.32436L13.0315 1.70483C13.2918 1.44448 13.6012 1.24205 13.942 1.10861C14.2828 0.975172 14.6473 0.913106 15.0142 0.926118C15.3811 0.93913 15.7413 1.02687 16.0697 1.18443C16.3981 1.34199 16.6878 1.56669 16.9194 1.84425C17.151 2.12182 17.3189 2.44522 17.413 2.79115C17.5071 3.13709 17.5253 3.49758 17.4664 3.84832Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M2 15H14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            修改处方并重新提交
+            {appConfig.editAndResubmit}
           </button>
         </div>
       )}
@@ -729,9 +731,9 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
             width: '100%',
             maxWidth: '400px'
           }} onClick={e => e.stopPropagation()}>
-            <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>确认审核通过？</h3>
+            <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>{appConfig.approveConfirmTitle}</h3>
             <p style={{ color: '#666', marginBottom: '24px', fontSize: '14px' }}>
-              审核通过后处方将进入发药环节
+              {appConfig.approveConfirmContent}
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
               <button
@@ -744,7 +746,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
                   cursor: 'pointer'
                 }}
               >
-                取消
+                {appConfig.cancel}
               </button>
               <button
                 onClick={handleApprove}
@@ -786,15 +788,15 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
             width: '100%',
             maxWidth: '460px'
           }} onClick={e => e.stopPropagation()}>
-            <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>退回处方</h3>
+            <h3 style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px' }}>{appConfig.rejectTitle}</h3>
             <div style={{ marginBottom: '16px' }}>
               <label style={{ display: 'block', fontSize: '13px', color: '#666', marginBottom: '6px' }}>
-                退回原因 <span style={{ color: '#ff4d4f' }}>*</span>
+                {appConfig.rejectReason} <span style={{ color: '#ff4d4f' }}>*</span>
               </label>
               <textarea
                 value={rejectReason}
                 onChange={e => setRejectReason(e.target.value)}
-                placeholder="请输入退回原因..."
+                placeholder={appConfig.pleaseEnterRejectReason}
                 style={{
                   width: '100%',
                   padding: '10px 12px',
@@ -808,7 +810,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
             </div>
             <div style={{ marginBottom: '24px' }}>
               <label style={{ display: 'block', fontSize: '13px', color: '#666', marginBottom: '6px' }}>
-                改进建议
+                {appConfig.rejectSuggestion}
               </label>
               <textarea
                 value={rejectSuggestion}
@@ -836,7 +838,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
                   cursor: 'pointer'
                 }}
               >
-                取消
+                {appConfig.cancel}
               </button>
               <button
                 onClick={handleReject}

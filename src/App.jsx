@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react'
 import { Home, FileText, User, Menu, X } from 'lucide-react'
+import { api } from './services/api'
 import Dashboard from './pages/Dashboard'
 import PrescriptionList from './pages/PrescriptionList'
 import PrescriptionDetail from './pages/PrescriptionDetail'
+
+const { appConfig } = api
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState('dashboard')
@@ -18,13 +21,13 @@ export default function App() {
   }, [selectedPrescription])
 
   const navItems = [
-    { key: 'dashboard', label: '首页', icon: Home },
-    { key: 'prescriptions', label: '处方列表', icon: FileText }
+    { key: 'dashboard', label: appConfig.dashboard, icon: Home },
+    { key: 'prescriptions', label: appConfig.prescriptionList, icon: FileText }
   ]
 
   const roles = [
-    { key: 'pharmacist', label: '药师' },
-    { key: 'doctor', label: '医生' }
+    { key: 'pharmacist', label: appConfig.pharmacistLabel },
+    { key: 'doctor', label: appConfig.doctorLabel }
   ]
 
   const handleViewPrescription = (id) => {
@@ -81,7 +84,7 @@ export default function App() {
             {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
           <h2 style={{ fontSize: '16px', fontWeight: 600, color: '#1890ff', margin: 0 }}>
-            处方审核
+            {appConfig.appName}
           </h2>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -164,10 +167,10 @@ export default function App() {
       }}>
         <div style={{ padding: '0 20px 24px', borderBottom: '1px solid #f0f0f0', marginBottom: '12px' }}>
           <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#1890ff', margin: 0 }}>
-            处方审核
+            {appConfig.appName}
           </h2>
           <p style={{ fontSize: '12px', color: '#999', margin: '4px 0 0' }}>
-            {currentRole === 'pharmacist' ? '药师工作站' : '医生工作站'}
+            {currentRole === 'pharmacist' ? appConfig.pharmacistStation : appConfig.doctorStation}
           </p>
         </div>
 
@@ -202,7 +205,7 @@ export default function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
             <User size={18} color="#666" />
             <span style={{ fontSize: '14px', color: '#333' }}>
-              当前角色：{currentRole === 'pharmacist' ? '药师' : '医生'}
+              {appConfig.currentRole}：{currentRole === 'pharmacist' ? appConfig.pharmacistLabel : appConfig.doctorLabel}
             </span>
           </div>
         </div>

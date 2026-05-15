@@ -3,6 +3,8 @@ import { FileText, Clock, CheckCircle, XCircle, Package, Activity, ArrowRight, A
 import { api } from '../services/api'
 import Loading from '../components/Loading'
 
+const { appConfig, fallbackTexts, statusMap } = api
+
 export default function Dashboard({ onViewPrescription, refreshKey = 0 }) {
   const [stats, setStats] = useState(null)
   const [recentPrescriptions, setRecentPrescriptions] = useState([])
@@ -52,27 +54,27 @@ export default function Dashboard({ onViewPrescription, refreshKey = 0 }) {
             cursor: 'pointer'
           }}
         >
-          重试
+          {appConfig.retry}
         </button>
       </div>
     )
   }
 
   const statCards = [
-    { label: '待审核', value: stats.pending, icon: Clock, color: '#faad14', bgColor: '#fff7e6' },
-    { label: '已审核', value: stats.approved, icon: CheckCircle, color: '#52c41a', bgColor: '#f6ffed' },
-    { label: '已退回', value: stats.rejected, icon: XCircle, color: '#ff4d4f', bgColor: '#fff2f0' },
-    { label: '已发药', value: stats.dispensed, icon: Package, color: '#1890ff', bgColor: '#e6f7ff' }
+    { label: statusMap.pending.label, value: stats.pending, icon: Clock, color: statusMap.pending.color, bgColor: '#fff7e6' },
+    { label: statusMap.approved.label, value: stats.approved, icon: CheckCircle, color: statusMap.approved.color, bgColor: '#f6ffed' },
+    { label: statusMap.rejected.label, value: stats.rejected, icon: XCircle, color: statusMap.rejected.color, bgColor: '#fff2f0' },
+    { label: statusMap.dispensed.label, value: stats.dispensed, icon: Package, color: statusMap.dispensed.color, bgColor: '#e6f7ff' }
   ]
 
   return (
     <div style={{ padding: '16px 0' }}>
       <div style={{ marginBottom: '24px' }}>
         <h1 style={{ fontSize: '20px', fontWeight: 600, color: '#333', marginBottom: '6px' }}>
-          门诊处方审核系统
+          {appConfig.appName}
         </h1>
         <p style={{ color: '#999', fontSize: '13px', margin: 0 }}>
-          今日共处理处方 {stats.total} 张
+          {appConfig.todayStat.replace('{total}', stats.total)}
         </p>
       </div>
 
@@ -123,13 +125,13 @@ export default function Dashboard({ onViewPrescription, refreshKey = 0 }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
           <h3 style={{ fontSize: '15px', fontWeight: 600, color: '#333', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Activity size={16} color="#1890ff" />
-            最近处方
+            {appConfig.recentActivity}
           </h3>
         </div>
 
         {recentPrescriptions.length === 0 ? (
           <div style={{ padding: '40px 20px', textAlign: 'center', color: '#999' }}>
-            暂无处方数据
+            {appConfig.noRecentActivity}
           </div>
         ) : (
           <div style={{ display: 'grid', gap: '10px' }}>
