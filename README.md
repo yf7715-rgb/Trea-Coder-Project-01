@@ -50,12 +50,17 @@ npm install
 ```bash
 # 启动后端服务 (端口 3000)
 cd server
-npm run dev
+node server.js
 
-# 启动前端服务 (端口 3001)
+# 启动前端服务 (端口 5173)
 cd ../client
 npm run dev
 ```
+
+**访问地址:**
+- 前端: http://localhost:5173
+- 后端 API: http://localhost:3000
+- 健康检查: http://localhost:3000/api/health
 
 ### 默认账号
 

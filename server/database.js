@@ -227,27 +227,23 @@ function initDatabase() {
         { vaccineId: 5, batchNo: 'FLU-20251201-E', mfgDate: '2025-12-01', expDate: '2026-05-20', qty: 100, temp: 7, status: 'critical' }
       ];
 
-      const insertBatch = db.prepare('INSERT OR IGNORE INTO vaccine_batches (vaccine_id, batch_no, manufacture_date, expiry_date, quantity, storage_temp, status, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-      const insertInventory = db.prepare('INSERT OR IGNORE INTO inventory (batch_id, total_quantity, available_quantity, last_updated) VALUES (?, ?, ?, ?)');
-      const batchIds = [];
+      const batchIds = [1, 2, 3, 4, 5];
       
-      batchData.forEach(b => {
-        const result = insertBatch.run(b.vaccineId, b.batchNo, b.mfgDate, b.expDate, b.qty, b.temp, b.status, 2, '2026-05-10 09:00:00');
-        const batchId = insertBatch.lastID;
-        batchIds.push(batchId);
-        insertInventory.run(batchId, b.qty, b.qty, '2026-05-10 09:00:00');
-      });
-
-      const updateInv = db.prepare('UPDATE inventory SET available_quantity = ?, used_quantity = ?, reserved_quantity = ?, damaged_quantity = ?, transferred_quantity = ?, last_updated = ? WHERE batch_id = ?');
-      const inventoryUpdates = [
-        { batchIdx: 0, available: 445, used: 15, reserved: 40, damaged: 0, transferred: 50 },
-        { batchIdx: 1, available: 248, used: 50, reserved: 0, damaged: 2, transferred: 0 },
-        { batchIdx: 2, available: 95, used: 100, reserved: 0, damaged: 5, transferred: 0 },
-        { batchIdx: 3, available: 150, used: 0, reserved: 0, damaged: 0, transferred: 0 },
-        { batchIdx: 4, available: 0, used: 90, reserved: 0, damaged: 10, transferred: 0 }
+      const insertBatch = db.prepare('INSERT INTO vaccine_batches (vaccine_id, batch_no, manufacture_date, expiry_date, quantity, storage_temp, status, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      const insertInventory = db.prepare('INSERT INTO inventory (batch_id, total_quantity, used_quantity, reserved_quantity, damaged_quantity, transferred_quantity, available_quantity, last_updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+      
+      const inventoryData = [
+        { total: 500, used: 15, reserved: 40, damaged: 0, transferred: 50, available: 395 },
+        { total: 300, used: 50, reserved: 0, damaged: 2, transferred: 0, available: 248 },
+        { total: 200, used: 100, reserved: 0, damaged: 5, transferred: 0, available: 95 },
+        { total: 150, used: 0, reserved: 0, damaged: 0, transferred: 0, available: 150 },
+        { total: 100, used: 90, reserved: 0, damaged: 10, transferred: 0, available: 0 }
       ];
-      inventoryUpdates.forEach(u => {
-        updateInv.run(u.available, u.used, u.reserved, u.damaged, u.transferred, '2026-05-15 08:00:00', batchIds[u.batchIdx]);
+      
+      batchData.forEach((b, idx) => {
+        insertBatch.run(b.vaccineId, b.batchNo, b.mfgDate, b.expDate, b.qty, b.temp, b.status, 2, '2026-05-10 09:00:00');
+        const inv = inventoryData[idx];
+        insertInventory.run(batchIds[idx], inv.total, inv.used, inv.reserved, inv.damaged, inv.transferred, inv.available, '2026-05-15 08:00:00');
       });
 
       const appointments = [
@@ -310,7 +306,6 @@ function initDatabase() {
 
       insertBatch.finalize();
       insertInventory.finalize();
-      updateInv.finalize();
       insertAppt.finalize();
       insertInoc.finalize();
       insertDamage.finalize();
