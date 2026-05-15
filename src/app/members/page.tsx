@@ -237,8 +237,9 @@ export default function MembersPage() {
         <DataTable
           data={members}
           columns={columns}
-          searchKeys={['name', 'phone', 'memberNumber'] as const}
+          searchKeys={['name', 'phone', 'memberNumber']}
           pageSize={10}
+          onRowClick={(member) => (window.location.href = `/members/${member.id}`)}
         />
       </div>
 

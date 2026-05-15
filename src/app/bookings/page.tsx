@@ -10,6 +10,7 @@ import { formatDate, formatDateTime, getStatusColor, getStatusText } from '@/lib
 interface Member {
   id: string
   name: string
+  phone: string
 }
 
 interface Course {
@@ -88,8 +89,8 @@ export default function BookingsPage() {
 
   const handleCheckIn = async (id: string) => {
     try {
-      fetch(`/api/bookings/${id}/checkin`, { method: 'POST' })
-        .then(res => res.ok && fetchData())
+      const res = await fetch(`/api/bookings/${id}/checkin`, { method: 'POST' })
+      if (res.ok) fetchData()
     } catch (error) {
       console.error('Failed to check in:', error)
     }
@@ -98,8 +99,8 @@ export default function BookingsPage() {
   const handleCancel = async (id: string) => {
     if (confirm('确定要取消该预约吗？')) {
       try {
-        fetch(`/api/bookings/${id}`, { method: 'DELETE' })
-          .then(res => res.ok && fetchData())
+        const res = await fetch(`/api/bookings/${id}`, { method: 'DELETE' })
+        if (res.ok) fetchData()
       } catch (error) {
         console.error('Failed to cancel booking:', error)
       }
@@ -109,8 +110,8 @@ export default function BookingsPage() {
   const handleMarkNoShow = async (id: string) => {
     if (confirm('确定要标记为爽约吗？')) {
       try {
-        fetch(`/api/bookings/${id}/noshow`, { method: 'POST' })
-          .then(res => res.ok && fetchData())
+        const res = await fetch(`/api/bookings/${id}/noshow`, { method: 'POST' })
+        if (res.ok) fetchData()
       } catch (error) {
         console.error('Failed to mark as no show:', error)
       }
@@ -121,6 +122,8 @@ export default function BookingsPage() {
     {
       key: 'member',
       header: '会员',
+      sortable: true,
+      sortKey: 'member.name',
       render: (booking: Booking) => (
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center">
@@ -133,16 +136,22 @@ export default function BookingsPage() {
     {
       key: 'course',
       header: '课程',
+      sortable: true,
+      sortKey: 'schedule.course.name',
       render: (booking: Booking) => booking.schedule.course.name
     },
     {
       key: 'date',
       header: '日期',
+      sortable: true,
+      sortKey: 'schedule.date',
       render: (booking: Booking) => formatDate(booking.schedule.date)
     },
     {
       key: 'time',
       header: '时间',
+      sortable: true,
+      sortKey: 'schedule.startTime',
       render: (booking: Booking) => (
         <div className="flex items-center gap-1">
           <Clock size={14} className="text-gray-400" />
@@ -153,11 +162,13 @@ export default function BookingsPage() {
     {
       key: 'createdAt',
       header: '预约时间',
+      sortable: true,
       render: (booking: Booking) => formatDateTime(booking.createdAt)
     },
     {
       key: 'status',
       header: '状态',
+      sortable: true,
       render: (booking: Booking) => (
         <span className={`badge ${getStatusColor(booking.status)}`}>
           {getStatusText(booking.status)}
@@ -226,16 +237,16 @@ export default function BookingsPage() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
           <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center">
-            <Clock className="w-5 h-5 text-blue-600" />
+            <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center">
+              <Clock className="w-5 h-5 text-blue-600" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">待签到</p>
+              <p className="text-xl font-bold text-gray-900">
+                {bookings.filter(b => b.status === 'booked').length}
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-sm text-gray-500">待签到</p>
-            <p className="text-xl font-bold text-gray-900">
-              {bookings.filter(b => b.status === 'booked').length
-            </p>
-          </div>
-        </div>
         </div>
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
           <div className="flex items-center gap-3">
@@ -282,7 +293,7 @@ export default function BookingsPage() {
         <DataTable
           data={bookings}
           columns={columns}
-          searchKeys={['member.name', 'schedule.course.name'] as const}
+          searchKeys={['member.name', 'schedule.course.name']}
           pageSize={10}
         />
       </div>

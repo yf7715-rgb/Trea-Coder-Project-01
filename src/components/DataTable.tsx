@@ -8,17 +8,25 @@ interface Column<T> {
   header: string
   render?: (item: T) => React.ReactNode
   sortable?: boolean
+  sortKey?: string
 }
 
 interface DataTableProps<T> {
   data: T[]
   columns: Column<T>[]
   searchable?: boolean
-  searchKeys?: (keyof T)[]
+  searchKeys?: string[]
   pagination?: boolean
   pageSize?: number
   onRowClick?: (item: T) => void
   emptyMessage?: string
+}
+
+function getNestedValue(obj: Record<string, any>, path: string): any {
+  return path.split('.').reduce((acc, part) => {
+    if (acc === null || acc === undefined) return ''
+    return acc[part]
+  }, obj)
 }
 
 export default function DataTable<T extends Record<string, any>>({
@@ -33,22 +41,23 @@ export default function DataTable<T extends Record<string, any>>({
 }: DataTableProps<T>) {
   const [searchQuery, setSearchQuery] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
-  const [sortKey, setSortKey] = useState<keyof T | null>(null)
+  const [sortKey, setSortKey] = useState<string | null>(null)
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
 
   let filteredData = data
   if (searchQuery && searchKeys) {
     filteredData = data.filter(item =>
-      searchKeys.some(key =>
-        String(item[key]).toLowerCase().includes(searchQuery.toLowerCase())
-      )
+      searchKeys.some(key => {
+        const value = getNestedValue(item, key)
+        return String(value).toLowerCase().includes(searchQuery.toLowerCase())
+      })
     )
   }
 
   if (sortKey) {
     filteredData = [...filteredData].sort((a, b) => {
-      const aVal = a[sortKey]
-      const bVal = b[sortKey]
+      const aVal = getNestedValue(a, sortKey)
+      const bVal = getNestedValue(b, sortKey)
       if (aVal < bVal) return sortOrder === 'asc' ? -1 : 1
       if (aVal > bVal) return sortOrder === 'asc' ? 1 : -1
       return 0
@@ -60,11 +69,12 @@ export default function DataTable<T extends Record<string, any>>({
     ? filteredData.slice((currentPage - 1) * pageSize, currentPage * pageSize)
     : filteredData
 
-  const handleSort = (key: keyof T) => {
-    if (sortKey === key) {
+  const handleSort = (key: string, colSortKey?: string) => {
+    const actualKey = colSortKey || key
+    if (sortKey === actualKey) {
       setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')
     } else {
-      setSortKey(key)
+      setSortKey(actualKey)
       setSortOrder('asc')
     }
   }
@@ -94,13 +104,14 @@ export default function DataTable<T extends Record<string, any>>({
               {columns.map((col) => (
                 <th
                   key={String(col.key)}
-                  className={col.sortable ? 'cursor-pointer select-none' : ''}
-                  onClick={() => col.sortable && handleSort(col.key as keyof T)}
-                  className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider"
+                  className={`px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider ${
+                    col.sortable ? 'cursor-pointer select-none hover:bg-gray-100' : ''
+                  }`}
+                  onClick={() => col.sortable && handleSort(String(col.key), col.sortKey)}
                 >
                   <div className="flex items-center gap-1">
                     {col.header}
-                    {col.sortable && sortKey === col.key && (
+                    {col.sortable && sortKey === (col.sortKey || String(col.key)) && (
                       <span>{sortOrder === 'asc' ? '↑' : '↓'}</span>
                     )}
                   </div>
@@ -127,7 +138,7 @@ export default function DataTable<T extends Record<string, any>>({
                 >
                   {columns.map((col) => (
                     <td key={String(col.key)} className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                      {col.render ? col.render(item) : String(item[col.key as keyof T] ?? '')}
+                      {col.render ? col.render(item) : String(getNestedValue(item, String(col.key)) ?? '')}
                     </td>
                   ))}
                 </tr>

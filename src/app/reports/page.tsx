@@ -7,6 +7,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 interface Member {
   id: string
   createdAt: Date
+  status: string
 }
 
 interface Booking {
