@@ -229,7 +229,6 @@ app.post('/api/orders/:orderId/items/:itemId/complete', (req, res) => {
 app.post('/api/orders/:orderId/items/:itemId/missing', (req, res) => {
   const orderId = parseInt(req.params.orderId);
   const itemId = parseInt(req.params.itemId);
-  const { refund = true } = req.body;
   
   const order = orders.find(o => o.id === orderId);
   if (!order) {
@@ -241,13 +240,79 @@ app.post('/api/orders/:orderId/items/:itemId/missing', (req, res) => {
     return res.status(404).json({ success: false, message: '订单项不存在' });
   }
   
-  item.status = 'missing';
+  item.status = 'missing_pending';
+  item.missingReportedAt = new Date().toISOString();
   
-  if (refund) {
+  updateOrderStatus(order);
+  
+  res.json({ success: true, data: item });
+});
+
+app.post('/api/orders/:orderId/items/:itemId/handle-missing', (req, res) => {
+  const orderId = parseInt(req.params.orderId);
+  const itemId = parseInt(req.params.itemId);
+  const { action, newDishId } = req.body;
+  
+  const order = orders.find(o => o.id === orderId);
+  if (!order) {
+    return res.status(404).json({ success: false, message: '订单不存在' });
+  }
+  
+  const item = order.items.find(i => i.id === itemId);
+  if (!item) {
+    return res.status(404).json({ success: false, message: '订单项不存在' });
+  }
+  
+  if (item.status !== 'missing_pending') {
+    return res.status(400).json({ success: false, message: '该菜品不是待处理缺菜状态' });
+  }
+  
+  if (action === 'refund') {
+    item.status = 'missing';
+    item.handledAt = new Date().toISOString();
+    item.handledBy = 'waiter';
+    
     const dish = dishes.find(d => d.id === item.dishId);
     if (dish) {
       dish.stock += item.quantity;
     }
+  } else if (action === 'exchange') {
+    const newDish = dishes.find(d => d.id === newDishId);
+    if (!newDish) {
+      return res.status(404).json({ success: false, message: '新菜品不存在' });
+    }
+    if (newDish.stock < item.quantity) {
+      return res.status(400).json({ success: false, message: `${newDish.name} 库存不足` });
+    }
+    
+    const oldDish = dishes.find(d => d.id === item.dishId);
+    if (oldDish) {
+      oldDish.stock += item.quantity;
+    }
+    
+    newDish.stock -= item.quantity;
+    
+    item.status = 'exchanged';
+    item.exchangedTo = newDishId;
+    item.exchangedToName = newDish.name;
+    item.handledAt = new Date().toISOString();
+    item.handledBy = 'waiter';
+    
+    const newOrderItem = {
+      id: orderItemIdCounter++,
+      dishId: newDishId,
+      dishName: newDish.name,
+      quantity: item.quantity,
+      price: newDish.price,
+      status: 'pending',
+      urgencies: 0,
+      exchangedFrom: item.id,
+      exchangedFromName: item.dishName,
+      createdAt: new Date().toISOString()
+    };
+    order.items.push(newOrderItem);
+  } else {
+    return res.status(400).json({ success: false, message: '无效的处理方式' });
   }
   
   updateOrderStatus(order);
@@ -286,17 +351,26 @@ app.get('/api/bills/:tableId', (req, res) => {
     return res.status(404).json({ success: false, message: '该桌台暂无订单' });
   }
   
-  const validItems = order.items.filter(item => item.status !== 'missing');
+  const validItems = order.items.filter(item => item.status !== 'missing' && item.status !== 'exchanged');
   const totalAmount = validItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const itemCount = validItems.reduce((sum, item) => sum + item.quantity, 0);
+  
+  const pendingItems = order.items.filter(item => 
+    item.status === 'pending' || item.status === 'preparing' || item.status === 'missing_pending'
+  );
+  
+  const canCheckout = pendingItems.length === 0;
   
   const bill = {
     orderId: order.id,
     tableId: order.tableId,
     tableName: order.tableName,
     items: validItems,
+    allItems: order.items,
     totalAmount,
     itemCount,
+    canCheckout,
+    pendingItems,
     createdAt: order.createdAt
   };
   
@@ -305,11 +379,24 @@ app.get('/api/bills/:tableId', (req, res) => {
 
 app.post('/api/bills/:tableId/pay', (req, res) => {
   const tableId = parseInt(req.params.tableId);
-  const { paymentMethod = 'cash' } = req.body;
+  const { paymentMethod = 'cash', force = false } = req.body;
   
   const order = orders.find(o => o.tableId === tableId && o.status !== 'completed');
   if (!order) {
     return res.status(404).json({ success: false, message: '该桌台暂无订单' });
+  }
+  
+  const pendingItems = order.items.filter(item => 
+    item.status === 'pending' || item.status === 'preparing' || item.status === 'missing_pending'
+  );
+  
+  if (pendingItems.length > 0 && !force) {
+    const pendingNames = pendingItems.map(i => i.dishName).join('、');
+    return res.status(400).json({ 
+      success: false, 
+      message: `以下菜品未完成: ${pendingNames}，请完成后再结账`,
+      pendingItems
+    });
   }
   
   order.status = 'completed';
@@ -358,14 +445,26 @@ app.get('/api/stats', (req, res) => {
 function updateOrderStatus(order) {
   const statuses = order.items.map(item => item.status);
   
-  if (statuses.every(s => s === 'completed' || s === 'missing')) {
-    order.status = 'completed';
-  } else if (statuses.some(s => s === 'ready')) {
+  const hasPending = statuses.some(s => s === 'pending');
+  const hasPreparing = statuses.some(s => s === 'preparing');
+  const hasReady = statuses.some(s => s === 'ready');
+  const hasMissingPending = statuses.some(s => s === 'missing_pending');
+  const allCompleted = statuses.every(s => 
+    s === 'ready' || s === 'missing' || s === 'exchanged'
+  );
+  
+  if (allCompleted) {
     order.status = 'ready';
-  } else if (statuses.some(s => s === 'preparing')) {
+  } else if (hasMissingPending) {
+    order.status = 'has_issue';
+  } else if (hasReady) {
+    order.status = 'ready';
+  } else if (hasPreparing) {
     order.status = 'preparing';
-  } else {
+  } else if (hasPending) {
     order.status = 'pending';
+  } else {
+    order.status = 'completed';
   }
 }
 

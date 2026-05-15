@@ -69,13 +69,27 @@
             );
 
             container.innerHTML = sortedOrders.map(order => {
-                const statusBadge = order.status === 'ready' ? 'ready' : 
-                                   order.status === 'preparing' ? 'preparing' : 'pending';
-                const statusText = order.status === 'ready' ? '部分出餐' : 
-                                  order.status === 'preparing' ? '制作中' : '等待中';
+                let statusBadge, statusText;
+                switch(order.status) {
+                    case 'has_issue':
+                        statusBadge = 'preparing';
+                        statusText = '⚠️ 有待处理问题';
+                        break;
+                    case 'ready':
+                        statusBadge = 'ready';
+                        statusText = '可结账';
+                        break;
+                    case 'preparing':
+                        statusBadge = 'preparing';
+                        statusText = '制作中';
+                        break;
+                    default:
+                        statusBadge = 'pending';
+                        statusText = '等待中';
+                }
 
                 return `
-                    <div class="order-card">
+                    <div class="order-card" style="border: 3px solid ${order.status === 'has_issue' ? '#dc3545' : 'transparent'};">
                         <div class="order-card-header">
                             <div>
                                 <div class="order-table">${order.tableName}</div>
@@ -99,7 +113,31 @@
                             <span class="kitchen-item-name">${item.dishName}</span>
                             <span class="kitchen-item-quantity">x${item.quantity}</span>
                         </div>
-                        <div style="text-align: center; color: #dc3545; font-weight: 600;">已退菜</div>
+                        <div style="text-align: center; color: #dc3545; font-weight: 600;">✓ 已退菜</div>
+                    </div>
+                `;
+            }
+
+            if (item.status === 'exchanged') {
+                return `
+                    <div class="kitchen-item" style="background: #d1ecf1;">
+                        <div class="kitchen-item-header">
+                            <span class="kitchen-item-name">${item.dishName}</span>
+                            <span class="kitchen-item-quantity">x${item.quantity}</span>
+                        </div>
+                        <div style="text-align: center; color: #0c5460; font-weight: 600;">✓ 已换为: ${item.exchangedToName}</div>
+                    </div>
+                `;
+            }
+
+            if (item.status === 'missing_pending') {
+                return `
+                    <div class="kitchen-item" style="background: #fff3cd; border: 2px solid #ffc107;">
+                        <div class="kitchen-item-header">
+                            <span class="kitchen-item-name">${item.dishName}</span>
+                            <span class="kitchen-item-quantity">x${item.quantity}</span>
+                        </div>
+                        <div style="text-align: center; color: #856404; font-weight: 600;">⏳ 待服务员处理</div>
                     </div>
                 `;
             }
@@ -121,6 +159,7 @@
                     <div class="kitchen-item-header">
                         <span class="kitchen-item-name">
                             ${item.dishName}
+                            ${item.exchangedFromName ? `<span style="font-size: 12px; color: #17a2b8; margin-left: 8px;">(换菜)</span>` : ''}
                             ${item.urgencies > 0 ? `<span class="urge-badge">已催${item.urgencies}次</span>` : ''}
                         </span>
                         <span class="kitchen-item-quantity">x${item.quantity}</span>

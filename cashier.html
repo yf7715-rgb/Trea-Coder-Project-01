@@ -111,13 +111,34 @@
             document.getElementById('bill-time').textContent = new Date().toLocaleString('zh-CN');
             
             const itemsHtml = currentBill.items
-                .filter(item => item.status !== 'missing')
-                .map(item => `
+                .filter(item => item.status !== 'missing' && item.status !== 'exchanged')
+                .map(item => {
+                    let statusLabel = '';
+                    switch(item.status) {
+                        case 'ready':
+                            statusLabel = '<span style="color: #28a745; font-size: 12px;">✓ 已出餐</span>';
+                            break;
+                        case 'preparing':
+                            statusLabel = '<span style="color: #ffc107; font-size: 12px;">⏳ 制作中</span>';
+                            break;
+                        case 'pending':
+                            statusLabel = '<span style="color: #dc3545; font-size: 12px;">⏳ 等待中</span>';
+                            break;
+                        case 'missing_pending':
+                            statusLabel = '<span style="color: #dc3545; font-size: 12px;">⚠️ 待处理缺菜</span>';
+                            break;
+                    }
+                    return `
                     <div class="bill-item">
-                        <span class="bill-item-name">${item.dishName} x ${item.quantity}</span>
-                        <span class="bill-item-price">¥${item.price * item.quantity}</span>
+                        <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+                            <span class="bill-item-name">${item.dishName} x ${item.quantity}</span>
+                            <div style="text-align: right;">
+                                <span class="bill-item-price">¥${item.price * item.quantity}</span>
+                                <div style="margin-top: 4px;">${statusLabel}</div>
+                            </div>
+                        </div>
                     </div>
-                `).join('');
+                `}).join('');
             
             const missingItems = currentBill.items.filter(item => item.status === 'missing');
             const missingHtml = missingItems.length > 0 ? `
@@ -130,12 +151,41 @@
                 `).join('')}
             ` : '';
             
-            document.getElementById('bill-items').innerHTML = itemsHtml + missingHtml;
+            const exchangedItems = currentBill.items.filter(item => item.status === 'exchanged');
+            const exchangedHtml = exchangedItems.length > 0 ? `
+                <h4 style="margin: 15px 0 10px; color: #17a2b8; font-size: 14px;">已换菜</h4>
+                ${exchangedItems.map(item => `
+                    <div class="bill-item" style="opacity: 0.6;">
+                        <span class="bill-item-name">${item.dishName} → ${item.exchangedToName} x ${item.quantity}</span>
+                        <span class="bill-item-price" style="text-decoration: line-through;">¥${item.price * item.quantity}</span>
+                    </div>
+                `).join('')}
+            ` : '';
+            
+            document.getElementById('bill-items').innerHTML = itemsHtml + missingHtml + exchangedHtml;
             document.getElementById('bill-total').textContent = `总计: ¥${currentBill.totalAmount}`;
+            
+            const payBtn = document.getElementById('pay-btn');
+            if (currentBill.canCheckout) {
+                payBtn.disabled = false;
+                payBtn.style.opacity = '1';
+                payBtn.textContent = '确认结账';
+            } else {
+                payBtn.disabled = true;
+                payBtn.style.opacity = '0.5';
+                const pendingCount = currentBill.pendingItems.length;
+                payBtn.textContent = `有 ${pendingCount} 项未完成，无法结账`;
+            }
         }
 
         async function processPayment() {
             if (!selectedTable || !currentBill) return;
+            
+            if (!currentBill.canCheckout) {
+                const pendingNames = currentBill.pendingItems.map(i => i.dishName).join('、');
+                showToast(`以下菜品未完成: ${pendingNames}，请完成后再结账`, 'error');
+                return;
+            }
             
             if (!confirm(`确认结账 ${currentBill.tableName}，总计 ¥${currentBill.totalAmount}？`)) {
                 return;

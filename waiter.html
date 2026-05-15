@@ -72,6 +72,38 @@
         </div>
     </div>
 
+    <div id="handle-missing-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-title">处理缺菜</div>
+            <div id="missing-item-info" style="margin-bottom: 20px; padding: 15px; background: #fff3cd; border-radius: 8px;">
+            </div>
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: bold;">选择处理方式:</label>
+                <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+                    <label style="flex: 1; padding: 15px; border: 2px solid #ddd; border-radius: 8px; cursor: pointer;">
+                        <input type="radio" name="missing-action" value="refund" checked>
+                        <span style="margin-left: 8px;">💰 退菜</span>
+                        <p style="font-size: 12px; color: #666; margin: 5px 0 0 22px;">返还库存，从账单中扣除</p>
+                    </label>
+                    <label style="flex: 1; padding: 15px; border: 2px solid #ddd; border-radius: 8px; cursor: pointer;">
+                        <input type="radio" name="missing-action" value="exchange">
+                        <span style="margin-left: 8px;">🔄 换菜</span>
+                        <p style="font-size: 12px; color: #666; margin: 5px 0 0 22px;">更换为其他菜品</p>
+                    </label>
+                </div>
+            </div>
+            <div id="exchange-dish-select" style="display: none; margin-bottom: 20px;">
+                <label style="display: block; margin-bottom: 10px; font-weight: bold;">选择更换菜品:</label>
+                <select id="exchange-dish" style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 14px;">
+                </select>
+            </div>
+            <div class="modal-actions">
+                <button id="cancel-missing-btn" class="btn btn-danger">取消</button>
+                <button id="confirm-missing-btn" class="btn btn-primary">确认处理</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         let tables = [];
         let dishes = [];
@@ -80,6 +112,7 @@
         let cartItems = [];
         let selectedCategory = '全部';
         let selectedDishes = [];
+        let currentMissingItem = null;
 
         const API_BASE = 'http://localhost:3000/api';
 
@@ -265,16 +298,50 @@
             if (currentOrder && currentOrder.items.length > 0) {
                 itemsHtml += '<h4 style="margin-bottom: 10px; color: #666;">已下单菜品</h4>';
                 currentOrder.items.forEach(item => {
-                    const statusClass = item.status === 'ready' ? 'ready' : 
-                                       item.status === 'preparing' ? 'preparing' : 'pending';
-                    const statusText = item.status === 'ready' ? '已出餐' : 
-                                      item.status === 'preparing' ? '制作中' : 
-                                      item.status === 'missing' ? '已退菜' : '等待中';
+                    let statusClass, statusText, actionHtml = '';
+                    
+                    switch(item.status) {
+                        case 'ready':
+                            statusClass = 'ready';
+                            statusText = '已出餐';
+                            break;
+                        case 'preparing':
+                            statusClass = 'preparing';
+                            statusText = '制作中';
+                            actionHtml = `<button class="urge-btn" onclick="urgeItem(${item.id})">催菜</button>`;
+                            break;
+                        case 'pending':
+                            statusClass = 'pending';
+                            statusText = '等待中';
+                            actionHtml = `<button class="urge-btn" onclick="urgeItem(${item.id})">催菜</button>`;
+                            break;
+                        case 'missing_pending':
+                            statusClass = 'preparing';
+                            statusText = '⚠️ 待处理缺菜';
+                            actionHtml = `<button class="urge-btn" style="background: #dc3545;" onclick="openHandleMissing(${item.id})">处理</button>`;
+                            break;
+                        case 'missing':
+                            statusClass = 'pending';
+                            statusText = '已退菜';
+                            break;
+                        case 'exchanged':
+                            statusClass = 'pending';
+                            statusText = `已换为 ${item.exchangedToName}`;
+                            break;
+                        default:
+                            statusClass = 'pending';
+                            statusText = item.status;
+                    }
+                    
                     itemsHtml += `
-                        <div class="order-item">
+                        <div class="order-item" style="border-left: 4px solid ${
+                            item.status === 'missing_pending' ? '#dc3545' : 
+                            item.status === 'exchanged' ? '#17a2b8' : 'transparent'
+                        };">
                             <div class="order-item-header">
                                 <span class="order-item-name">
                                     ${item.dishName}
+                                    ${item.exchangedFromName ? `<span style="font-size: 12px; color: #17a2b8; margin-left: 8px;">(由${item.exchangedFromName}更换)</span>` : ''}
                                     ${item.urgencies > 0 ? `<span class="urge-badge">已催${item.urgencies}次</span>` : ''}
                                 </span>
                                 <span class="order-item-price">¥${item.price * item.quantity}</span>
@@ -282,9 +349,7 @@
                             <div class="order-item-controls">
                                 <span>x${item.quantity}</span>
                                 <span class="order-detail-status ${statusClass}">${statusText}</span>
-                                ${item.status !== 'missing' && item.status !== 'ready' ? `
-                                    <button class="urge-btn" onclick="urgeItem(${item.id})">催菜</button>
-                                ` : ''}
+                                ${actionHtml}
                             </div>
                         </div>
                     `;
@@ -431,14 +496,90 @@
             document.getElementById('order-modal').style.display = 'none';
         }
 
+        function openHandleMissing(itemId) {
+            currentMissingItem = currentOrder.items.find(i => i.id === itemId);
+            if (!currentMissingItem) return;
+            
+            document.getElementById('missing-item-info').innerHTML = `
+                <div style="font-weight: bold; font-size: 16px;">${currentMissingItem.dishName}</div>
+                <div style="font-size: 14px; color: #666; margin-top: 5px;">数量: ${currentMissingItem.quantity} | 单价: ¥${currentMissingItem.price}</div>
+            `;
+            
+            const exchangeDishSelect = document.getElementById('exchange-dish');
+            exchangeDishSelect.innerHTML = dishes
+                .filter(d => d.stock >= currentMissingItem.quantity)
+                .map(d => `<option value="${d.id}">${d.name} (¥${d.price}) - 库存: ${d.stock}</option>`)
+                .join('');
+            
+            document.getElementById('handle-missing-modal').style.display = 'flex';
+        }
+
+        function closeHandleMissing() {
+            document.getElementById('handle-missing-modal').style.display = 'none';
+            currentMissingItem = null;
+        }
+
+        async function handleMissing() {
+            if (!currentOrder || !currentMissingItem) return;
+            
+            const action = document.querySelector('input[name="missing-action"]:checked').value;
+            const newDishId = action === 'exchange' ? parseInt(document.getElementById('exchange-dish').value) : null;
+            
+            try {
+                const response = await fetch(`${API_BASE}/orders/${currentOrder.id}/items/${currentMissingItem.id}/handle-missing`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action, newDishId })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showToast(action === 'refund' ? '退菜成功' : '换菜成功');
+                    closeHandleMissing();
+                    const orderResponse = await fetch(`${API_BASE}/orders/${selectedTable.id}`);
+                    const orderResult = await orderResponse.json();
+                    if (orderResult.success) {
+                        currentOrder = orderResult.data;
+                        renderOrder();
+                    }
+                    await loadDishes();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (error) {
+                showToast('处理失败', 'error');
+            }
+        }
+
+        document.querySelectorAll('input[name="missing-action"]').forEach(radio => {
+            radio.addEventListener('change', () => {
+                document.getElementById('exchange-dish-select').style.display = 
+                    radio.value === 'exchange' ? 'block' : 'none';
+            });
+        });
+
         document.getElementById('confirm-dish-btn').addEventListener('click', confirmDishes);
         document.getElementById('cancel-dish-btn').addEventListener('click', closeDishModal);
         document.getElementById('submit-order-btn').addEventListener('click', submitOrder);
         document.getElementById('view-order-btn').addEventListener('click', showOrderDetail);
         document.getElementById('close-order-btn').addEventListener('click', closeOrderModal);
+        document.getElementById('cancel-missing-btn').addEventListener('click', closeHandleMissing);
+        document.getElementById('confirm-missing-btn').addEventListener('click', handleMissing);
 
         loadTables();
         loadDishes();
+        
+        setInterval(async () => {
+            if (selectedTable) {
+                try {
+                    const orderResponse = await fetch(`${API_BASE}/orders/${selectedTable.id}`);
+                    const orderResult = await orderResponse.json();
+                    if (orderResult.success) {
+                        currentOrder = orderResult.data;
+                        renderOrder();
+                    }
+                } catch (e) {}
+            }
+        }, 5000);
     </script>
 </body>
 </html>
