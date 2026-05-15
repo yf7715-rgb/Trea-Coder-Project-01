@@ -1,0 +1,18 @@
+{
+  "name": "warehouse-picking-system",
+  "version": "1.0.0",
+  "description": "仓库波次拣货、复核打包和缺货处理系统",
+  "scripts": {
+    "dev:server": "cd server && npm run dev",
+    "dev:client": "cd client && npm run dev",
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "install:all": "npm install && cd server && npm install && cd ../client && npm install",
+    "build": "cd server && npm run build && cd ../client && npm run build"
+  },
+  "keywords": ["warehouse", "picking", "wave", "review", "package"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
