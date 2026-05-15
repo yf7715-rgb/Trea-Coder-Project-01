@@ -7,8 +7,25 @@ document.addEventListener('DOMContentLoaded', () => {
     initNavigation();
     initFilters();
     loadUsers();
+    loadPlansForSelect();
     loadDashboard();
 });
+
+async function loadPlansForSelect() {
+    try {
+        const response = await fetch(`${API_BASE}/plans`);
+        const result = await response.json();
+        if (result.success) {
+            const select = document.getElementById('hazard-plan-id');
+            select.innerHTML = '<option value="">无</option>' + 
+                result.data.map(plan => 
+                    `<option value="${plan.id}">${plan.title} (${plan.area})</option>`
+                ).join('');
+        }
+    } catch (error) {
+        console.error('加载巡查计划列表失败:', error);
+    }
+}
 
 function showLoading() {
     document.getElementById('loading-overlay').classList.add('active');
@@ -237,6 +254,7 @@ function renderHazardList(hazards, containerId, showActions = true) {
             ${showActions ? `
             <div class="actions">
                 <button class="action-btn view" onclick="viewHazardDetail('${hazard.id}')">查看</button>
+                <button class="action-btn edit" onclick="showHazardModal('${hazard.id}')">编辑</button>
                 ${hazard.status === 'rectifying' || hazard.status === 'overdue' ? 
                     `<button class="action-btn rectify" onclick="showRectifyModal('${hazard.id}')">整改</button>` : ''}
                 ${hazard.status === 'pending_review' ? 
@@ -468,7 +486,7 @@ async function loadHazards() {
     }
 }
 
-function showHazardModal(hazardId = null) {
+async function showHazardModal(hazardId = null) {
     document.getElementById('hazard-form').reset();
     document.getElementById('hazard-id').value = hazardId || '';
     document.getElementById('hazard-modal-title').textContent = hazardId ? '编辑隐患' : '上报安全隐患';
@@ -480,12 +498,36 @@ function showHazardModal(hazardId = null) {
         const deadline = new Date();
         deadline.setDate(deadline.getDate() + 7);
         document.getElementById('hazard-deadline').value = deadline.toISOString().split('T')[0];
+    } else {
+        showLoading();
+        try {
+            const response = await fetch(`${API_BASE}/hazards/${hazardId}`);
+            const result = await response.json();
+            if (result.success) {
+                const hazard = result.data;
+                document.getElementById('hazard-title').value = hazard.title || '';
+                document.getElementById('hazard-area').value = hazard.area || '';
+                document.getElementById('hazard-risk-level').value = hazard.riskLevel || 'medium';
+                document.getElementById('hazard-discoverer').value = hazard.discoverer || '';
+                document.getElementById('hazard-discover-date').value = hazard.discoverDate || '';
+                document.getElementById('hazard-responsible').value = hazard.responsiblePerson || '';
+                document.getElementById('hazard-deadline').value = hazard.deadline || '';
+                document.getElementById('hazard-description').value = hazard.description || '';
+                document.getElementById('hazard-plan-id').value = hazard.planId || '';
+            }
+        } catch (error) {
+            console.error('加载隐患详情失败:', error);
+        } finally {
+            hideLoading();
+        }
     }
     
     openModal('hazard-modal');
 }
 
 async function saveHazard() {
+    const hazardId = document.getElementById('hazard-id').value;
+    const planId = document.getElementById('hazard-plan-id').value || null;
     const title = document.getElementById('hazard-title').value.trim();
     const area = document.getElementById('hazard-area').value.trim();
     const riskLevel = document.getElementById('hazard-risk-level').value;
@@ -502,12 +544,17 @@ async function saveHazard() {
     
     showLoading();
     try {
-        const response = await fetch(`${API_BASE}/hazards`, {
-            method: 'POST',
+        const isEdit = !!hazardId;
+        const url = isEdit ? `${API_BASE}/hazards/${hazardId}` : `${API_BASE}/hazards`;
+        const method = isEdit ? 'PUT' : 'POST';
+        
+        const response = await fetch(url, {
+            method: method,
             headers: {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
+                planId,
                 title,
                 area,
                 riskLevel,
@@ -524,7 +571,7 @@ async function saveHazard() {
         const result = await response.json();
         
         if (result.success) {
-            showToast('隐患上报成功', 'success');
+            showToast(isEdit ? '隐患更新成功' : '隐患上报成功', 'success');
             closeModal('hazard-modal');
             loadHazards();
             loadDashboard();
@@ -567,6 +614,12 @@ function renderHazardDetail(hazard) {
         overdue: '逾期'
     };
     
+    const rectStatusLabels = {
+        pending_review: '待复验',
+        approved: '已通过',
+        rejected: '已驳回'
+    };
+    
     const riskLabels = {
         high: '高风险',
         medium: '中风险',
@@ -577,9 +630,10 @@ function renderHazardDetail(hazard) {
     if (hazard.rectifications && hazard.rectifications.length > 0) {
         timelineHtml = hazard.rectifications.map(r => `
             <div class="timeline-item">
-                <div class="timeline-date">${r.submitDate} - 整改提交</div>
-                <div class="timeline-title">整改人: ${r.rectifier}</div>
+                <div class="timeline-date">${r.submitDate} - 整改提交 (ID: ${r.id})</div>
+                <div class="timeline-title">整改人: ${r.rectifier} | 状态: ${rectStatusLabels[r.status] || r.status}</div>
                 <div class="timeline-content">${r.description}</div>
+                ${r.rejectReason ? `<div class="timeline-content" style="color: #dc2626;">驳回原因: ${r.rejectReason}</div>` : ''}
             </div>
         `).join('');
     }
@@ -588,7 +642,7 @@ function renderHazardDetail(hazard) {
         timelineHtml += hazard.reviews.map(r => `
             <div class="timeline-item">
                 <div class="timeline-date">${r.reviewDate} - 复验${r.result === 'pass' ? '通过' : '不通过'}</div>
-                <div class="timeline-title">复验人: ${r.reviewer}</div>
+                <div class="timeline-title">复验人: ${r.reviewer} | 整改ID: ${r.rectificationId}</div>
                 <div class="timeline-content">${r.description}</div>
             </div>
         `).join('');
@@ -601,6 +655,10 @@ function renderHazardDetail(hazard) {
                 <div class="detail-item">
                     <div class="detail-label">隐患编号</div>
                     <div class="detail-value">${hazard.id}</div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-label">关联计划</div>
+                    <div class="detail-value">${hazard.planId || '无'}</div>
                 </div>
                 <div class="detail-item">
                     <div class="detail-label">隐患标题</div>
@@ -706,21 +764,48 @@ async function submitRectification() {
 }
 
 let currentReviewHazardId = null;
+let currentRectificationId = null;
 
-function showReviewModal(hazardId) {
+async function showReviewModal(hazardId) {
     currentReviewHazardId = hazardId;
     document.getElementById('review-form').reset();
     document.getElementById('review-hazard-id').value = hazardId;
+    
+    showLoading();
+    try {
+        const response = await fetch(`${API_BASE}/hazards/${hazardId}`);
+        const result = await response.json();
+        
+        if (result.success && result.data.rectifications && result.data.rectifications.length > 0) {
+            const pendingRectification = result.data.rectifications.find(r => r.status === 'pending_review');
+            const rectification = pendingRectification || result.data.rectifications[0];
+            currentRectificationId = rectification.id;
+            document.getElementById('review-rectification-id').value = rectification.id;
+        } else {
+            showToast('未找到待复验的整改记录', 'warning');
+            hideLoading();
+            return;
+        }
+    } catch (error) {
+        console.error('加载整改记录失败:', error);
+        showToast('加载数据失败', 'error');
+        hideLoading();
+        return;
+    } finally {
+        hideLoading();
+    }
+    
     openModal('review-modal');
 }
 
 async function submitReview() {
     const hazardId = document.getElementById('review-hazard-id').value;
+    const rectificationId = document.getElementById('review-rectification-id').value;
     const reviewer = document.getElementById('review-person').value;
     const result = document.getElementById('review-result').value;
     const description = document.getElementById('review-description').value.trim();
     
-    if (!reviewer || !result || !description) {
+    if (!rectificationId || !reviewer || !result || !description) {
         showToast('请填写所有必填项', 'warning');
         return;
     }
@@ -733,7 +818,7 @@ async function submitReview() {
                 'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-                rectificationId: `RT-${Date.now()}`,
+                rectificationId: rectificationId,
                 result,
                 description,
                 reviewer,

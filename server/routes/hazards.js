@@ -62,7 +62,8 @@ router.post('/', (req, res) => {
       discovererRole,
       discoverDate: discoverDate || new Date().toISOString().split('T')[0],
       responsiblePerson,
-      responsiblePersonRole
+      responsiblePersonRole,
+      deadline
     });
 
     res.json({ success: true, data: hazard, message: '隐患上报成功' });
@@ -126,6 +127,19 @@ router.post('/:id/review', (req, res) => {
     const hazard = db.getHazardById(req.params.id);
     if (!hazard) {
       return res.status(404).json({ success: false, message: '隐患不存在' });
+    }
+
+    const rectification = db.getRectificationById(rectificationId);
+    if (!rectification) {
+      return res.status(404).json({ success: false, message: '整改记录不存在' });
+    }
+
+    if (rectification.hazardId !== req.params.id) {
+      return res.status(400).json({ success: false, message: '整改记录与隐患不匹配' });
+    }
+
+    if (rectification.status === 'approved') {
+      return res.status(400).json({ success: false, message: '该整改已通过复验，不可重复审核' });
     }
 
     const review = db.createReview({

@@ -1,0 +1,267 @@
+{
+  "inspectionPlans": [
+    {
+      "id": "IP001",
+      "title": "基坑支护安全专项检查",
+      "area": "A区基坑",
+      "inspector": "张安全",
+      "inspectorRole": "安全员",
+      "planDate": "2026-05-15",
+      "status": "completed",
+      "description": "重点检查基坑边坡稳定性、支护结构、排水系统",
+      "createdAt": "2026-05-13"
+    },
+    {
+      "id": "IP002",
+      "title": "脚手架安全检查",
+      "area": "B区主楼",
+      "inspector": "李安全",
+      "inspectorRole": "安全员",
+      "planDate": "2026-05-16",
+      "status": "pending",
+      "description": "检查脚手架搭设规范、连墙件设置、脚手板铺设",
+      "createdAt": "2026-05-14"
+    },
+    {
+      "id": "IP003",
+      "title": "临时用电安全检查",
+      "area": "全场",
+      "inspector": "王电工",
+      "inspectorRole": "安全员",
+      "planDate": "2026-05-17",
+      "status": "pending",
+      "description": "检查三级配电两级保护、接地接零、配电箱设置",
+      "createdAt": "2026-05-15"
+    }
+  ],
+  "hazards": [
+    {
+      "id": "HZ001",
+      "planId": "IP001",
+      "title": "基坑边坡局部开裂",
+      "description": "A区基坑北侧边坡发现3处裂缝，最长约2米，宽度约5mm",
+      "area": "A区基坑北侧",
+      "riskLevel": "high",
+      "discoverer": "张安全",
+      "discovererRole": "安全员",
+      "discoverDate": "2026-05-15",
+      "status": "rectifying",
+      "responsiblePerson": "刘施工",
+      "responsiblePersonRole": "施工班组长",
+      "deadline": "2026-05-18",
+      "photos": [],
+      "createdAt": "2026-05-15"
+    },
+    {
+      "id": "HZ002",
+      "planId": "IP001",
+      "title": "基坑临边防护缺失",
+      "description": "基坑东侧约5米范围临边防护栏杆被拆除未恢复",
+      "area": "A区基坑东侧",
+      "riskLevel": "medium",
+      "discoverer": "张安全",
+      "discovererRole": "安全员",
+      "discoverDate": "2026-05-15",
+      "status": "pending_review",
+      "responsiblePerson": "陈施工",
+      "responsiblePersonRole": "施工班组长",
+      "deadline": "2026-05-17",
+      "photos": [],
+      "createdAt": "2026-05-15"
+    },
+    {
+      "id": "HZ003",
+      "planId": null,
+      "title": "安全帽佩戴不规范",
+      "description": "现场3名工人未正确佩戴安全帽，帽带未系",
+      "area": "B区钢筋加工区",
+      "riskLevel": "low",
+      "discoverer": "王经理",
+      "discovererRole": "项目经理",
+      "discoverDate": "2026-05-14",
+      "status": "closed",
+      "responsiblePerson": "赵班长",
+      "responsiblePersonRole": "施工班组长",
+      "deadline": "2026-05-14",
+      "photos": [],
+      "createdAt": "2026-05-14"
+    },
+    {
+      "id": "HZ004",
+      "planId": null,
+      "title": "电梯井口防护不严",
+      "description": "2号楼3层电梯井口防护门固定不牢，存在坠落风险",
+      "area": "2号楼3层",
+      "riskLevel": "high",
+      "discoverer": "李监理",
+      "discovererRole": "监理",
+      "discoverDate": "2026-05-10",
+      "status": "overdue",
+      "responsiblePerson": "孙施工",
+      "responsiblePersonRole": "施工班组长",
+      "deadline": "2026-05-13",
+      "photos": [],
+      "createdAt": "2026-05-10"
+    },
+    {
+      "id": "HZ706365383",
+      "planId": "IP002",
+      "title": "测试隐患-脚手架问题",
+      "description": "脚手架搭设不符合规范要求",
+      "area": "B区主楼西侧",
+      "riskLevel": "high",
+      "discoverer": "张安全",
+      "discovererRole": "安全员",
+      "discoverDate": "2026-05-15",
+      "responsiblePerson": "刘施工",
+      "responsiblePersonRole": "施工班组长",
+      "status": "rectifying",
+      "photos": [],
+      "createdAt": "2026-05-15"
+    },
+    {
+      "id": "HZ974853008",
+      "planId": "IP003",
+      "title": "测试完整闭环-临时用电",
+      "description": "配电箱未接地，存在安全隐患",
+      "area": "C区临时用电区",
+      "riskLevel": "medium",
+      "discoverer": "王电工",
+      "discovererRole": "安全员",
+      "discoverDate": "2026-05-15",
+      "responsiblePerson": "赵班长",
+      "responsiblePersonRole": "施工班组长",
+      "deadline": "2026-05-22",
+      "status": "closed",
+      "photos": [],
+      "createdAt": "2026-05-15"
+    }
+  ],
+  "rectifications": [
+    {
+      "id": "RT001",
+      "hazardId": "HZ002",
+      "description": "已重新安装防护栏杆，采用钢管搭设，高度1.2米，设置密目网",
+      "rectifier": "陈施工",
+      "rectifierRole": "施工班组长",
+      "submitDate": "2026-05-15",
+      "photos": [],
+      "status": "pending_review",
+      "createdAt": "2026-05-15"
+    },
+    {
+      "id": "RT002",
+      "hazardId": "HZ003",
+      "description": "已对工人进行安全教育，现场纠正佩戴方式，加强巡查",
+      "rectifier": "赵班长",
+      "rectifierRole": "施工班组长",
+      "submitDate": "2026-05-14",
+      "photos": [],
+      "status": "approved",
+      "createdAt": "2026-05-14"
+    },
+    {
+      "id": "RT003",
+      "hazardId": "HZ004",
+      "description": "正在准备材料，计划明天开始整改",
+      "rectifier": "孙施工",
+      "rectifierRole": "施工班组长",
+      "submitDate": "2026-05-12",
+      "photos": [],
+      "status": "rejected",
+      "rejectReason": "整改措施不具体，未明确完成时间",
+      "createdAt": "2026-05-12"
+    },
+    {
+      "id": "RT984902194",
+      "hazardId": "HZ974853008",
+      "description": "已完成配电箱接地改造，安装了合格的接地线",
+      "rectifier": "赵班长",
+      "rectifierRole": "施工班组长",
+      "submitDate": "2026-05-15",
+      "status": "approved",
+      "photos": [],
+      "createdAt": "2026-05-15"
+    }
+  ],
+  "reviews": [
+    {
+      "id": "RV001",
+      "rectificationId": "RT002",
+      "hazardId": "HZ003",
+      "result": "pass",
+      "description": "整改到位，工人均已正确佩戴安全帽，安全教育记录齐全",
+      "reviewer": "张安全",
+      "reviewerRole": "安全员",
+      "reviewDate": "2026-05-14",
+      "createdAt": "2026-05-14"
+    },
+    {
+      "id": "RV995282187",
+      "rectificationId": "RT984902194",
+      "hazardId": "HZ974853008",
+      "result": "pass",
+      "description": "整改合格，接地电阻测试符合规范要求",
+      "reviewer": "王电工",
+      "reviewerRole": "安全员",
+      "reviewDate": "2026-05-15",
+      "createdAt": "2026-05-15"
+    }
+  ],
+  "users": [
+    {
+      "id": "U001",
+      "name": "张安全",
+      "role": "safety",
+      "roleName": "安全员"
+    },
+    {
+      "id": "U002",
+      "name": "李安全",
+      "role": "safety",
+      "roleName": "安全员"
+    },
+    {
+      "id": "U003",
+      "name": "王电工",
+      "role": "safety",
+      "roleName": "安全员"
+    },
+    {
+      "id": "U004",
+      "name": "刘施工",
+      "role": "team",
+      "roleName": "施工班组长"
+    },
+    {
+      "id": "U005",
+      "name": "陈施工",
+      "role": "team",
+      "roleName": "施工班组长"
+    },
+    {
+      "id": "U006",
+      "name": "赵班长",
+      "role": "team",
+      "roleName": "施工班组长"
+    },
+    {
+      "id": "U007",
+      "name": "孙施工",
+      "role": "team",
+      "roleName": "施工班组长"
+    },
+    {
+      "id": "U008",
+      "name": "王经理",
+      "role": "manager",
+      "roleName": "项目经理"
+    },
+    {
+      "id": "U009",
+      "name": "李监理",
+      "role": "supervisor",
+      "roleName": "监理"
+    }
+  ]
+}

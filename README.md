@@ -89,11 +89,11 @@ npm install
 npm start
 ```
 
-服务将在 `http://localhost:3000` 启动
+服务将在 `http://localhost:8080` 启动
 
 ### 3. 访问系统
 
-打开浏览器访问 `http://localhost:3000`
+打开浏览器访问 `http://localhost:8080`
 
 ## API接口文档
 
