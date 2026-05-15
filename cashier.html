@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>收银员端 - 餐饮门店管理系统</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="page-header">
+            <h1>💰 收银员端</h1>
+            <a href="index.html" class="back-btn">返回首页</a>
+        </div>
+        
+        <div class="panel">
+            <h2>选择桌台结账</h2>
+            <div id="tables-container" class="cashier-tables">
+                <div class="loading">
+                    <div class="loading-spinner"></div>
+                    <p>加载中...</p>
+                </div>
+            </div>
+        </div>
+        
+        <div id="bill-container" style="margin-top: 24px; display: none;">
+            <div class="bill-content">
+                <div class="bill-header">
+                    <div class="bill-table" id="bill-table-name">桌台 A1</div>
+                    <div style="font-size: 14px; color: #666; margin-top: 8px;">
+                        结账时间: <span id="bill-time"></span>
+                    </div>
+                </div>
+                <div id="bill-items" class="bill-items"></div>
+                <div class="bill-total" id="bill-total">总计: ¥0</div>
+                <div style="margin-top: 24px; text-align: center;">
+                    <button id="pay-btn" class="btn btn-success" style="padding: 14px 40px; font-size: 16px;">
+                        确认结账
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tables = [];
+        let selectedTable = null;
+        let currentBill = null;
+        const API_BASE = 'http://localhost:3000/api';
+
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        async function loadTables() {
+            try {
+                const response = await fetch(`${API_BASE}/tables`);
+                const result = await response.json();
+                if (result.success) {
+                    tables = result.data;
+                    renderTables();
+                }
+            } catch (error) {
+                showToast('加载桌台失败', 'error');
+            }
+        }
+
+        function renderTables() {
+            const container = document.getElementById('tables-container');
+            container.innerHTML = tables.map(table => `
+                <div class="cashier-table ${table.status === 'occupied' ? 'has-order' : ''}"
+                     onclick="${table.status === 'occupied' ? `loadBill(${table.id})` : ''}">
+                    <div style="font-size: 20px; font-weight: bold; margin-bottom: 8px;">
+                        ${table.name}
+                    </div>
+                    <div style="font-size: 12px; color: #666;">
+                        ${table.seats}人座
+                    </div>
+                    <div style="margin-top: 8px; padding: 4px 12px; border-radius: 20px; font-size: 12px; display: inline-block;
+                        background: ${table.status === 'occupied' ? '#fff3cd' : '#d4edda'};
+                        color: ${table.status === 'occupied' ? '#856404' : '#155724'};">
+                        ${table.status === 'occupied' ? '待结账' : '空闲'}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function loadBill(tableId) {
+            try {
+                const response = await fetch(`${API_BASE}/bills/${tableId}`);
+                const result = await response.json();
+                if (result.success) {
+                    currentBill = result.data;
+                    selectedTable = tables.find(t => t.id === tableId);
+                    renderBill();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (error) {
+                showToast('加载账单失败', 'error');
+            }
+        }
+
+        function renderBill() {
+            document.getElementById('bill-container').style.display = 'block';
+            document.getElementById('bill-table-name').textContent = `桌台 ${currentBill.tableName}`;
+            document.getElementById('bill-time').textContent = new Date().toLocaleString('zh-CN');
+            
+            const itemsHtml = currentBill.items
+                .filter(item => item.status !== 'missing')
+                .map(item => `
+                    <div class="bill-item">
+                        <span class="bill-item-name">${item.dishName} x ${item.quantity}</span>
+                        <span class="bill-item-price">¥${item.price * item.quantity}</span>
+                    </div>
+                `).join('');
+            
+            const missingItems = currentBill.items.filter(item => item.status === 'missing');
+            const missingHtml = missingItems.length > 0 ? `
+                <h4 style="margin: 15px 0 10px; color: #dc3545; font-size: 14px;">已退菜</h4>
+                ${missingItems.map(item => `
+                    <div class="bill-item" style="opacity: 0.5;">
+                        <span class="bill-item-name">${item.dishName} x ${item.quantity}</span>
+                        <span class="bill-item-price" style="text-decoration: line-through;">¥${item.price * item.quantity}</span>
+                    </div>
+                `).join('')}
+            ` : '';
+            
+            document.getElementById('bill-items').innerHTML = itemsHtml + missingHtml;
+            document.getElementById('bill-total').textContent = `总计: ¥${currentBill.totalAmount}`;
+        }
+
+        async function processPayment() {
+            if (!selectedTable || !currentBill) return;
+            
+            if (!confirm(`确认结账 ${currentBill.tableName}，总计 ¥${currentBill.totalAmount}？`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/bills/${selectedTable.id}/pay`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ paymentMethod: 'cash' })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showToast('结账成功！');
+                    document.getElementById('bill-container').style.display = 'none';
+                    selectedTable = null;
+                    currentBill = null;
+                    await loadTables();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (error) {
+                showToast('结账失败', 'error');
+            }
+        }
+
+        document.getElementById('pay-btn').addEventListener('click', processPayment);
+        loadTables();
+    </script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>后厨端 - 餐饮门店管理系统</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="page-header">
+            <h1>👨‍🍳 后厨端</h1>
+            <div>
+                <button id="refresh-btn" class="back-btn" style="margin-right: 10px;">刷新</button>
+                <a href="index.html" class="back-btn">返回首页</a>
+            </div>
+        </div>
+        
+        <div id="kitchen-orders" class="kitchen-orders">
+            <div class="loading">
+                <div class="loading-spinner"></div>
+                <p>加载中...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let orders = [];
+        const API_BASE = 'http://localhost:3000/api';
+
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        async function loadOrders() {
+            try {
+                const response = await fetch(`${API_BASE}/orders`);
+                const result = await response.json();
+                if (result.success) {
+                    orders = result.data.filter(order => 
+                        order.status !== 'completed' && order.items.length > 0
+                    );
+                    renderOrders();
+                }
+            } catch (error) {
+                showToast('加载订单失败', 'error');
+            }
+        }
+
+        function renderOrders() {
+            const container = document.getElementById('kitchen-orders');
+            
+            if (orders.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state" style="grid-column: 1 / -1;">
+                        <div class="icon">🎉</div>
+                        <p>暂无待处理订单</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const sortedOrders = [...orders].sort((a, b) => 
+                new Date(a.createdAt) - new Date(b.createdAt)
+            );
+
+            container.innerHTML = sortedOrders.map(order => {
+                const statusBadge = order.status === 'ready' ? 'ready' : 
+                                   order.status === 'preparing' ? 'preparing' : 'pending';
+                const statusText = order.status === 'ready' ? '部分出餐' : 
+                                  order.status === 'preparing' ? '制作中' : '等待中';
+
+                return `
+                    <div class="order-card">
+                        <div class="order-card-header">
+                            <div>
+                                <div class="order-table">${order.tableName}</div>
+                                <div class="order-time">
+                                    ${new Date(order.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}
+                                </div>
+                            </div>
+                            <span class="order-status-badge ${statusBadge}">${statusText}</span>
+                        </div>
+                        ${order.items.map(item => renderOrderItem(order.id, item)).join('')}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderOrderItem(orderId, item) {
+            if (item.status === 'missing') {
+                return `
+                    <div class="kitchen-item" style="opacity: 0.5;">
+                        <div class="kitchen-item-header">
+                            <span class="kitchen-item-name">${item.dishName}</span>
+                            <span class="kitchen-item-quantity">x${item.quantity}</span>
+                        </div>
+                        <div style="text-align: center; color: #dc3545; font-weight: 600;">已退菜</div>
+                    </div>
+                `;
+            }
+
+            if (item.status === 'ready') {
+                return `
+                    <div class="kitchen-item" style="background: #d4edda;">
+                        <div class="kitchen-item-header">
+                            <span class="kitchen-item-name">${item.dishName}</span>
+                            <span class="kitchen-item-quantity">x${item.quantity}</span>
+                        </div>
+                        <div style="text-align: center; color: #155724; font-weight: 600;">✓ 已出餐</div>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="kitchen-item">
+                    <div class="kitchen-item-header">
+                        <span class="kitchen-item-name">
+                            ${item.dishName}
+                            ${item.urgencies > 0 ? `<span class="urge-badge">已催${item.urgencies}次</span>` : ''}
+                        </span>
+                        <span class="kitchen-item-quantity">x${item.quantity}</span>
+                    </div>
+                    <div class="kitchen-item-actions">
+                        ${item.status === 'pending' ? `
+                            <button class="kitchen-btn accept" onclick="acceptItem(${orderId}, ${item.id})">接单</button>
+                        ` : ''}
+                        ${item.status === 'preparing' ? `
+                            <button class="kitchen-btn complete" onclick="completeItem(${orderId}, ${item.id})">出餐</button>
+                        ` : ''}
+                        ${item.status !== 'ready' ? `
+                            <button class="kitchen-btn missing" onclick="markMissing(${orderId}, ${item.id})">缺菜</button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        async function acceptItem(orderId, itemId) {
+            try {
+                const response = await fetch(`${API_BASE}/orders/${orderId}/items/${itemId}/accept`, {
+                    method: 'POST'
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showToast('接单成功');
+                    await loadOrders();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (error) {
+                showToast('接单失败', 'error');
+            }
+        }
+
+        async function completeItem(orderId, itemId) {
+            try {
+                const response = await fetch(`${API_BASE}/orders/${orderId}/items/${itemId}/complete`, {
+                    method: 'POST'
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showToast('出餐确认成功');
+                    await loadOrders();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (error) {
+                showToast('出餐确认失败', 'error');
+            }
+        }
+
+        async function markMissing(orderId, itemId) {
+            if (!confirm('确认该菜品缺菜吗？将自动退菜并返还库存。')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/orders/${orderId}/items/${itemId}/missing`, {
+                    method: 'POST'
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showToast('已标记为缺菜并退菜');
+                    await loadOrders();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (error) {
+                showToast('操作失败', 'error');
+            }
+        }
+
+        document.getElementById('refresh-btn').addEventListener('click', loadOrders);
+
+        loadOrders();
+        setInterval(loadOrders, 10000);
+    </script>
+</body>
+</html>

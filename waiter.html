@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>服务员端 - 餐饮门店管理系统</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="page-header">
+            <h1>👨‍💼 服务员端</h1>
+            <a href="index.html" class="back-btn">返回首页</a>
+        </div>
+        
+        <div class="main-content">
+            <div class="panel">
+                <h2>桌台管理</h2>
+                <div id="tables-container" class="tables-grid">
+                    <div class="loading">
+                        <div class="loading-spinner"></div>
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="panel order-panel">
+                <h2>当前订单</h2>
+                <div id="order-items" class="order-items">
+                    <div class="empty-state">
+                        <div class="icon">🍽️</div>
+                        <p>请选择桌台开始点单</p>
+                    </div>
+                </div>
+                <div id="order-summary" class="order-summary" style="display: none;">
+                    <div class="summary-row">
+                        <span>菜品数量</span>
+                        <span id="item-count">0</span>
+                    </div>
+                    <div class="summary-row total">
+                        <span>合计</span>
+                        <span id="total-price">¥0</span>
+                    </div>
+                    <div class="action-buttons">
+                        <button id="submit-order-btn" class="btn btn-primary">确认下单</button>
+                        <button id="view-order-btn" class="btn btn-success" style="display: none;">查看订单</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="dish-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-title">选择菜品</div>
+            <div id="category-tabs" class="category-tabs"></div>
+            <div id="dishes-container" class="dishes-grid"></div>
+            <div class="modal-actions">
+                <button id="cancel-dish-btn" class="btn btn-danger">取消</button>
+                <button id="confirm-dish-btn" class="btn btn-primary">确认添加</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="order-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-title">订单详情</div>
+            <div id="order-detail-items" class="order-items-list"></div>
+            <div class="modal-actions">
+                <button id="close-order-btn" class="btn btn-danger">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let tables = [];
+        let dishes = [];
+        let selectedTable = null;
+        let currentOrder = null;
+        let cartItems = [];
+        let selectedCategory = '全部';
+        let selectedDishes = [];
+
+        const API_BASE = 'http://localhost:3000/api';
+
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        async function loadTables() {
+            try {
+                const response = await fetch(`${API_BASE}/tables`);
+                const result = await response.json();
+                if (result.success) {
+                    tables = result.data;
+                    renderTables();
+                }
+            } catch (error) {
+                showToast('加载桌台失败', 'error');
+            }
+        }
+
+        async function loadDishes() {
+            try {
+                const response = await fetch(`${API_BASE}/dishes`);
+                const result = await response.json();
+                if (result.success) {
+                    dishes = result.data;
+                }
+            } catch (error) {
+                showToast('加载菜品失败', 'error');
+            }
+        }
+
+        function renderTables() {
+            const container = document.getElementById('tables-container');
+            container.innerHTML = tables.map(table => `
+                <div class="table-card ${table.status === 'occupied' ? 'occupied' : ''} ${selectedTable?.id === table.id ? 'selected' : ''}"
+                     onclick="selectTable(${table.id})">
+                    <div class="table-name">${table.name}</div>
+                    <div class="table-seats">${table.seats}人座</div>
+                    <div class="table-status ${table.status}">
+                        ${table.status === 'available' ? '空闲' : '占用'}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function selectTable(tableId) {
+            const table = tables.find(t => t.id === tableId);
+            if (!table) return;
+
+            if (table.status === 'available') {
+                try {
+                    const response = await fetch(`${API_BASE}/tables/${tableId}/open`, {
+                        method: 'POST'
+                    });
+                    const result = await response.json();
+                    if (result.success) {
+                        tables = tables.map(t => t.id === tableId ? result.data.table : t);
+                        currentOrder = result.data.order;
+                        showToast('开单成功');
+                    } else {
+                        showToast(result.message, 'error');
+                        return;
+                    }
+                } catch (error) {
+                    showToast('开单失败', 'error');
+                    return;
+                }
+            } else {
+                try {
+                    const response = await fetch(`${API_BASE}/orders/${tableId}`);
+                    const result = await response.json();
+                    if (result.success) {
+                        currentOrder = result.data;
+                    }
+                } catch (error) {
+                    showToast('加载订单失败', 'error');
+                    return;
+                }
+            }
+
+            selectedTable = tables.find(t => t.id === tableId);
+            cartItems = [];
+            renderTables();
+            renderOrder();
+            openDishModal();
+        }
+
+        function openDishModal() {
+            const categories = ['全部', ...new Set(dishes.map(d => d.category))];
+            document.getElementById('category-tabs').innerHTML = categories.map(cat => `
+                <button class="category-tab ${selectedCategory === cat ? 'active' : ''}"
+                        onclick="selectCategory('${cat}')">${cat}</button>
+            `).join('');
+            renderDishes();
+            document.getElementById('dish-modal').style.display = 'flex';
+        }
+
+        function selectCategory(category) {
+            selectedCategory = category;
+            const tabs = document.querySelectorAll('.category-tab');
+            tabs.forEach(tab => {
+                tab.classList.toggle('active', tab.textContent === category);
+            });
+            renderDishes();
+        }
+
+        function renderDishes() {
+            const filteredDishes = selectedCategory === '全部' 
+                ? dishes 
+                : dishes.filter(d => d.category === selectedCategory);
+            
+            document.getElementById('dishes-container').innerHTML = filteredDishes.map(dish => `
+                <div class="dish-card ${selectedDishes.includes(dish.id) ? 'selected' : ''}"
+                     onclick="toggleDish(${dish.id})">
+                    <div class="dish-name">${dish.name}</div>
+                    <div class="dish-category">${dish.category}</div>
+                    <div class="dish-footer">
+                        <span class="dish-price">¥${dish.price}</span>
+                        <span class="dish-stock ${dish.stock <= 5 ? 'low' : ''}">
+                            库存: ${dish.stock}
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleDish(dishId) {
+            const index = selectedDishes.indexOf(dishId);
+            if (index > -1) {
+                selectedDishes.splice(index, 1);
+            } else {
+                selectedDishes.push(dishId);
+            }
+            renderDishes();
+        }
+
+        function confirmDishes() {
+            selectedDishes.forEach(dishId => {
+                const dish = dishes.find(d => d.id === dishId);
+                const existingItem = cartItems.find(item => item.dishId === dishId);
+                
+                if (existingItem) {
+                    existingItem.quantity++;
+                } else {
+                    cartItems.push({
+                        dishId: dish.id,
+                        name: dish.name,
+                        price: dish.price,
+                        quantity: 1
+                    });
+                }
+            });
+            
+            selectedDishes = [];
+            document.getElementById('dish-modal').style.display = 'none';
+            renderOrder();
+        }
+
+        function renderOrder() {
+            const itemsContainer = document.getElementById('order-items');
+            const summaryContainer = document.getElementById('order-summary');
+            
+            if (cartItems.length === 0 && (!currentOrder || currentOrder.items.length === 0)) {
+                itemsContainer.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">🍽️</div>
+                        <p>${selectedTable ? '点击下方添加菜品' : '请选择桌台开始点单'}</p>
+                        ${selectedTable ? '<button class="btn btn-primary" onclick="openDishModal()" style="margin-top: 20px;">添加菜品</button>' : ''}
+                    </div>
+                `;
+                summaryContainer.style.display = 'none';
+                return;
+            }
+
+            let itemsHtml = '';
+            const totalAmount = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            
+            if (currentOrder && currentOrder.items.length > 0) {
+                itemsHtml += '<h4 style="margin-bottom: 10px; color: #666;">已下单菜品</h4>';
+                currentOrder.items.forEach(item => {
+                    const statusClass = item.status === 'ready' ? 'ready' : 
+                                       item.status === 'preparing' ? 'preparing' : 'pending';
+                    const statusText = item.status === 'ready' ? '已出餐' : 
+                                      item.status === 'preparing' ? '制作中' : 
+                                      item.status === 'missing' ? '已退菜' : '等待中';
+                    itemsHtml += `
+                        <div class="order-item">
+                            <div class="order-item-header">
+                                <span class="order-item-name">
+                                    ${item.dishName}
+                                    ${item.urgencies > 0 ? `<span class="urge-badge">已催${item.urgencies}次</span>` : ''}
+                                </span>
+                                <span class="order-item-price">¥${item.price * item.quantity}</span>
+                            </div>
+                            <div class="order-item-controls">
+                                <span>x${item.quantity}</span>
+                                <span class="order-detail-status ${statusClass}">${statusText}</span>
+                                ${item.status !== 'missing' && item.status !== 'ready' ? `
+                                    <button class="urge-btn" onclick="urgeItem(${item.id})">催菜</button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            if (cartItems.length > 0) {
+                itemsHtml += '<h4 style="margin: 15px 0 10px; color: #666;">待下单菜品</h4>';
+                cartItems.forEach(item => {
+                    itemsHtml += `
+                        <div class="order-item">
+                            <div class="order-item-header">
+                                <span class="order-item-name">${item.name}</span>
+                                <span class="order-item-price">¥${item.price * item.quantity}</span>
+                            </div>
+                            <div class="order-item-controls">
+                                <div class="quantity-control">
+                                    <button class="quantity-btn" onclick="updateQuantity(${item.dishId}, -1)">-</button>
+                                    <span class="quantity-value">${item.quantity}</span>
+                                    <button class="quantity-btn" onclick="updateQuantity(${item.dishId}, 1)">+</button>
+                                </div>
+                                <button class="remove-btn" onclick="removeItem(${item.dishId})">删除</button>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            itemsContainer.innerHTML = itemsHtml;
+            
+            if (cartItems.length > 0) {
+                summaryContainer.style.display = 'block';
+                document.getElementById('item-count').textContent = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+                document.getElementById('total-price').textContent = `¥${totalAmount}`;
+                document.getElementById('submit-order-btn').style.display = 'block';
+            } else {
+                document.getElementById('submit-order-btn').style.display = 'none';
+            }
+            
+            if (currentOrder && currentOrder.items.length > 0) {
+                document.getElementById('view-order-btn').style.display = 'block';
+            }
+        }
+
+        function updateQuantity(dishId, delta) {
+            const item = cartItems.find(i => i.dishId === dishId);
+            if (item) {
+                item.quantity += delta;
+                if (item.quantity <= 0) {
+                    cartItems = cartItems.filter(i => i.dishId !== dishId);
+                }
+                renderOrder();
+            }
+        }
+
+        function removeItem(dishId) {
+            cartItems = cartItems.filter(i => i.dishId !== dishId);
+            renderOrder();
+        }
+
+        async function submitOrder() {
+            if (!selectedTable || cartItems.length === 0) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/orders`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        tableId: selectedTable.id,
+                        items: cartItems.map(item => ({
+                            dishId: item.dishId,
+                            quantity: item.quantity
+                        }))
+                    })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    currentOrder = result.data;
+                    cartItems = [];
+                    showToast('下单成功');
+                    await loadTables();
+                    await loadDishes();
+                    renderOrder();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (error) {
+                showToast('下单失败', 'error');
+            }
+        }
+
+        async function urgeItem(itemId) {
+            try {
+                const response = await fetch(`${API_BASE}/orders/${currentOrder.id}/items/${itemId}/urge`, {
+                    method: 'POST'
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showToast('催菜成功');
+                    const orderResponse = await fetch(`${API_BASE}/orders/${selectedTable.id}`);
+                    const orderResult = await orderResponse.json();
+                    if (orderResult.success) {
+                        currentOrder = orderResult.data;
+                        renderOrder();
+                    }
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (error) {
+                showToast('催菜失败', 'error');
+            }
+        }
+
+        function closeDishModal() {
+            document.getElementById('dish-modal').style.display = 'none';
+            selectedDishes = [];
+        }
+
+        function showOrderDetail() {
+            if (!currentOrder) return;
+            
+            const itemsHtml = currentOrder.items.map(item => {
+                const statusClass = item.status === 'ready' ? 'ready' : 
+                                   item.status === 'preparing' ? 'preparing' : 'pending';
+                const statusText = item.status === 'ready' ? '已出餐' : 
+                                  item.status === 'preparing' ? '制作中' : 
+                                  item.status === 'missing' ? '已退菜' : '等待中';
+                return `
+                    <div class="order-detail-item">
+                        <div>
+                            <div style="font-weight: 600;">${item.dishName}</div>
+                            <div style="font-size: 12px; color: #666;">x${item.quantity}</div>
+                        </div>
+                        <span class="order-detail-status ${statusClass}">${statusText}</span>
+                    </div>
+                `;
+            }).join('');
+            
+            document.getElementById('order-detail-items').innerHTML = itemsHtml;
+            document.getElementById('order-modal').style.display = 'flex';
+        }
+
+        function closeOrderModal() {
+            document.getElementById('order-modal').style.display = 'none';
+        }
+
+        document.getElementById('confirm-dish-btn').addEventListener('click', confirmDishes);
+        document.getElementById('cancel-dish-btn').addEventListener('click', closeDishModal);
+        document.getElementById('submit-order-btn').addEventListener('click', submitOrder);
+        document.getElementById('view-order-btn').addEventListener('click', showOrderDetail);
+        document.getElementById('close-order-btn').addEventListener('click', closeOrderModal);
+
+        loadTables();
+        loadDishes();
+    </script>
+</body>
+</html>

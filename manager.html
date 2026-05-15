@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>店长端 - 餐饮门店管理系统</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="page-header">
+            <h1>👨‍💻 店长端</h1>
+            <div>
+                <button id="refresh-btn" class="back-btn" style="margin-right: 10px;">刷新</button>
+                <a href="index.html" class="back-btn">返回首页</a>
+            </div>
+        </div>
+        
+        <div id="stats-grid" class="stats-grid">
+            <div class="loading">
+                <div class="loading-spinner"></div>
+                <p>加载中...</p>
+            </div>
+        </div>
+        
+        <div class="manager-content">
+            <div class="panel">
+                <h2>菜品库存管理</h2>
+                <div id="dishes-list" class="dishes-list">
+                    <div class="loading">
+                        <div class="loading-spinner"></div>
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <h2>实时订单监控</h2>
+                <div id="orders-monitor">
+                    <div class="loading">
+                        <div class="loading-spinner"></div>
+                        <p>加载中...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let stats = null;
+        let dishes = [];
+        let orders = [];
+        const API_BASE = 'http://localhost:3000/api';
+
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/stats`);
+                const result = await response.json();
+                if (result.success) {
+                    stats = result.data;
+                    renderStats();
+                }
+            } catch (error) {
+                showToast('加载统计失败', 'error');
+            }
+        }
+
+        async function loadDishes() {
+            try {
+                const response = await fetch(`${API_BASE}/dishes`);
+                const result = await response.json();
+                if (result.success) {
+                    dishes = result.data;
+                    renderDishes();
+                }
+            } catch (error) {
+                showToast('加载菜品失败', 'error');
+            }
+        }
+
+        async function loadOrders() {
+            try {
+                const response = await fetch(`${API_BASE}/orders`);
+                const result = await response.json();
+                if (result.success) {
+                    orders = result.data.filter(o => o.status !== 'completed');
+                    renderOrders();
+                }
+            } catch (error) {
+                showToast('加载订单失败', 'error');
+            }
+        }
+
+        function renderStats() {
+            const container = document.getElementById('stats-grid');
+            container.innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-value">¥${stats.totalRevenue}</div>
+                    <div class="stat-label">今日营业额</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${stats.totalOrders}</div>
+                    <div class="stat-label">今日订单数</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${stats.pendingItems}</div>
+                    <div class="stat-label">待制作菜品</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value">${stats.occupiedTables}/${stats.totalTables}</div>
+                    <div class="stat-label">桌台占用</div>
+                </div>
+            `;
+        }
+
+        function renderDishes() {
+            const container = document.getElementById('dishes-list');
+            const sortedDishes = [...dishes].sort((a, b) => a.stock - b.stock);
+            
+            container.innerHTML = sortedDishes.map(dish => `
+                <div class="dish-row">
+                    <div class="dish-row-info">
+                        <div class="dish-row-name">${dish.name}</div>
+                        <div class="dish-row-category">${dish.category} · ¥${dish.price}</div>
+                    </div>
+                    <div class="dish-row-stock">
+                        <span class="stock-value ${dish.stock <= 5 ? 'low' : 'normal'}">
+                            库存: ${dish.stock}
+                        </span>
+                        <input type="number" class="stock-input" id="stock-${dish.id}" 
+                               value="${dish.stock}" min="0" style="width: 60px;">
+                        <button class="stock-btn" onclick="updateStock(${dish.id})">更新</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderOrders() {
+            const container = document.getElementById('orders-monitor');
+            
+            if (orders.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">🎉</div>
+                        <p>暂无进行中的订单</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = orders.map(order => {
+                const pendingCount = order.items.filter(i => i.status === 'pending').length;
+                const preparingCount = order.items.filter(i => i.status === 'preparing').length;
+                const readyCount = order.items.filter(i => i.status === 'ready').length;
+                
+                return `
+                    <div class="order-item" style="margin-bottom: 12px;">
+                        <div class="order-item-header">
+                            <span class="order-item-name" style="font-size: 16px;">
+                                📋 ${order.tableName}
+                            </span>
+                            <span class="order-item-price" style="font-size: 12px;">
+                                ${new Date(order.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                        </div>
+                        <div style="display: flex; gap: 15px; font-size: 12px; color: #666;">
+                            <span>⏳ 等待: ${pendingCount}</span>
+                            <span>👨‍🍳 制作: ${preparingCount}</span>
+                            <span>✅ 完成: ${readyCount}</span>
+                            <span>📦 总计: ${order.items.length}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function updateStock(dishId) {
+            const input = document.getElementById(`stock-${dishId}`);
+            const newStock = parseInt(input.value);
+            
+            if (isNaN(newStock) || newStock < 0) {
+                showToast('请输入有效的库存数量', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/dishes/${dishId}/stock`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ stock: newStock })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showToast('库存更新成功');
+                    await loadDishes();
+                    await loadStats();
+                } else {
+                    showToast(result.message, 'error');
+                }
+            } catch (error) {
+                showToast('库存更新失败', 'error');
+            }
+        }
+
+        document.getElementById('refresh-btn').addEventListener('click', () => {
+            loadStats();
+            loadDishes();
+            loadOrders();
+        });
+
+        loadStats();
+        loadDishes();
+        loadOrders();
+        setInterval(() => {
+            loadStats();
+            loadOrders();
+        }, 10000);
+    </script>
+</body>
+</html>
