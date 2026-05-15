@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Phone, RefreshCw, Eye, Calendar, User, BookOpen, Clock, CheckCircle } from 'lucide-react';
+import { AlertTriangle, Phone, RefreshCw, Eye, Calendar, User, BookOpen, Clock, CheckCircle, Mail } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Modal } from '@/components/Modal';
@@ -194,7 +194,7 @@ export default function OverduePage() {
                     <Eye className="w-4 h-4" />
                     详情
                   </button>
-                  {record.phone && (
+                  {(record.phone || record.email) && (
                     <button
                       onClick={() => handleReminder(record)}
                       className="btn btn-secondary flex items-center gap-2"
@@ -295,9 +295,14 @@ export default function OverduePage() {
                       key={reminder.id}
                       className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg"
                     >
-                      <div className="w-8 h-8 bg-orange-100 rounded-full flex items-center justify-center flex-shrink-0">
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+                        reminder.reminder_type === 'phone' ? 'bg-orange-100' :
+                        reminder.reminder_type === 'email' ? 'bg-green-100' : 'bg-blue-100'
+                      }`}>
                         {reminder.reminder_type === 'phone' ? (
                           <Phone className="w-4 h-4 text-orange-600" />
+                        ) : reminder.reminder_type === 'email' ? (
+                          <Mail className="w-4 h-4 text-green-600" />
                         ) : (
                           <CheckCircle className="w-4 h-4 text-blue-600" />
                         )}
@@ -305,7 +310,8 @@ export default function OverduePage() {
                       <div className="flex-1">
                         <div className="flex items-center justify-between">
                           <span className="text-sm font-medium text-gray-900">
-                            {reminder.reminder_type === 'phone' ? '电话提醒' : '消息提醒'}
+                            {reminder.reminder_type === 'phone' ? '电话提醒' :
+                             reminder.reminder_type === 'email' ? '邮件提醒' : '消息提醒'}
                           </span>
                           <span className="text-xs text-gray-500">{reminder.reminder_date}</span>
                         </div>
