@@ -440,6 +440,49 @@ router.post('/reviews', (req: Request, res: Response) => {
   });
 });
 
+// 处理复核差异
+router.post('/reviews/:id/resolve', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { handlerId, handlerName, solution, remark } = req.body;
+
+  const review = storage.getReviewById(id);
+  if (!review) {
+    return res.status(404).json({ success: false, message: '复核记录不存在' });
+  }
+
+  // 更新复核记录状态
+  storage.updateReview(id, {
+    status: ReviewStatus.RESOLVED,
+    remark: remark || review.remark,
+  });
+
+  // 根据解决方案更新订单状态
+  if (solution === 'continue') {
+    // 继续流程，更新为待打包状态
+    storage.updateOrderStatus(review.orderId, OrderStatus.REVIEWING);
+  } else if (solution === 'cancel') {
+    // 取消订单
+    storage.updateOrderStatus(review.orderId, OrderStatus.EXCEPTION);
+  }
+
+  res.json({ success: true, message: '差异已处理' });
+});
+
+// 更新订单状态
+router.put('/orders/:id/status', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { status } = req.body;
+
+  const order = storage.getOrderById(id);
+  if (!order) {
+    return res.status(404).json({ success: false, message: '订单不存在' });
+  }
+
+  storage.updateOrderStatus(id, status as OrderStatus);
+
+  res.json({ success: true, message: '订单状态已更新' });
+});
+
 // 包裹列表
 router.get('/packages', (req: Request, res: Response) => {
   const packages = storage.getPackages();
@@ -478,15 +521,15 @@ router.post('/packages', (req: Request, res: Response) => {
     remark,
   });
 
-  storage.updateOrderStatus(orderId, OrderStatus.COMPLETED);
+  storage.updateOrderStatus(orderId, OrderStatus.PACKED);
 
-  // 检查波次是否所有订单都已完成
+  // 检查波次是否所有订单都已打包
   const wave = storage.getWaveById(waveId);
   if (wave) {
     const orders = storage.getOrders().filter(o => wave.orderIds.includes(o.id));
-    const allCompleted = orders.every(o => o.status === OrderStatus.COMPLETED);
+    const allPacked = orders.every(o => o.status === OrderStatus.PACKED || o.status === OrderStatus.SHIPPED || o.status === OrderStatus.COMPLETED);
     
-    if (allCompleted) {
+    if (allPacked) {
       storage.updateWave(waveId, {
         status: WaveStatus.COMPLETED,
         completedAt: new Date().toISOString(),
@@ -494,7 +537,25 @@ router.post('/packages', (req: Request, res: Response) => {
     }
   }
 
-  res.json({ success: true, data: pkg, message: '打包出库完成' });
+  res.json({ success: true, data: pkg, message: '打包完成' });
+});
+
+// 订单出库
+router.post('/orders/:id/ship', (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  const order = storage.getOrderById(id);
+  if (!order) {
+    return res.status(404).json({ success: false, message: '订单不存在' });
+  }
+
+  if (order.status !== OrderStatus.PACKED) {
+    return res.status(400).json({ success: false, message: '订单状态不正确，需先打包' });
+  }
+
+  storage.updateOrderStatus(id, OrderStatus.SHIPPED);
+
+  res.json({ success: true, message: '出库完成' });
 });
 
 // 用户列表（按角色筛选）

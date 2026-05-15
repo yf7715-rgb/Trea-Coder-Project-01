@@ -293,6 +293,14 @@ class Storage {
     return newReview;
   }
 
+  updateReview(id: string, data: Partial<ReviewRecord>) {
+    const review = this.reviews.find(r => r.id === id);
+    if (review) {
+      Object.assign(review, data);
+    }
+    return review;
+  }
+
   // 包裹相关方法
   getPackages() {
     return this.packages;

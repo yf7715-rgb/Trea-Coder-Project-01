@@ -100,6 +100,12 @@ export const reviewApi = {
     items: { sku: string; skuName: string; expectedQuantity: number; actualQuantity: number }[];
     remark?: string;
   }): Promise<ApiResponse> => api.post('/reviews', data).then(res => res.data),
+  resolveDiscrepancy: (id: string, data: {
+    handlerId: string;
+    handlerName: string;
+    solution: string;
+    remark?: string;
+  }): Promise<ApiResponse> => api.post(`/reviews/${id}/resolve`, data).then(res => res.data),
 };
 
 // 包裹
@@ -118,6 +124,18 @@ export const packageApi = {
     logisticsCompany?: string;
     remark?: string;
   }): Promise<ApiResponse> => api.post('/packages', data).then(res => res.data),
+};
+
+// 订单
+export const orderApi = {
+  getOrders: (status?: string): Promise<ApiResponse> => 
+    api.get('/orders', { params: status ? { status } : undefined }).then(res => res.data),
+  getOrderById: (id: string): Promise<ApiResponse> => 
+    api.get(`/orders/${id}`).then(res => res.data),
+  updateOrderStatus: (id: string, status: string): Promise<ApiResponse> => 
+    api.put(`/orders/${id}/status`, { status }).then(res => res.data),
+  shipOrder: (id: string): Promise<ApiResponse> => 
+    api.post(`/orders/${id}/ship`).then(res => res.data),
 };
 
 // 用户

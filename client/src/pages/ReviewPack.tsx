@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Order, OrderStatus, ReviewRecord, Package, Wave } from '../types';
+import { Order, OrderStatus, ReviewRecord, Package, Wave, ReviewStatus } from '../types';
 import { orderApi, reviewApi, packageApi, waveApi } from '../api';
 import Loading from '../components/common/Loading';
 import EmptyState from '../components/common/EmptyState';
@@ -12,12 +12,16 @@ const ReviewPack: React.FC = () => {
   const [reviews, setReviews] = useState<ReviewRecord[]>([]);
   const [packages, setPackages] = useState<Package[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'review' | 'pack'>('review');
+  const [activeTab, setActiveTab] = useState<'review' | 'pack' | 'exception'>('review');
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [showPackModal, setShowPackModal] = useState(false);
+  const [showResolveModal, setShowResolveModal] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [selectedReview, setSelectedReview] = useState<ReviewRecord | null>(null);
   const [reviewItems, setReviewItems] = useState<{ sku: string; skuName: string; expectedQuantity: number; actualQuantity: number }[]>([]);
   const [reviewRemark, setReviewRemark] = useState('');
+  const [resolveSolution, setResolveSolution] = useState('');
+  const [resolveRemark, setResolveRemark] = useState('');
   const [packageWeight, setPackageWeight] = useState(0);
   const [packageTrackingNo, setPackageTrackingNo] = useState('');
   const [packageLogisticsCompany, setPackageLogisticsCompany] = useState('');
@@ -137,6 +141,40 @@ const ReviewPack: React.FC = () => {
     }
   };
 
+  const handleResolveDiscrepancy = async () => {
+    if (!selectedReview || !currentUser) return;
+    
+    try {
+      const response = await reviewApi.resolveDiscrepancy(selectedReview.id, {
+        handlerId: currentUser.id,
+        handlerName: currentUser.name,
+        solution: resolveSolution,
+        remark: resolveRemark,
+      });
+      if (response.success) {
+        setShowResolveModal(false);
+        setSelectedReview(null);
+        setResolveSolution('');
+        setResolveRemark('');
+        fetchOrders();
+        fetchReviews();
+      }
+    } catch (error) {
+      console.error('处理差异失败:', error);
+    }
+  };
+
+  const handleShipOrder = async (order: Order) => {
+    try {
+      const response = await orderApi.shipOrder(order.id);
+      if (response.success) {
+        fetchOrders();
+      }
+    } catch (error) {
+      console.error('出库失败:', error);
+    }
+  };
+
   const openReviewModal = (order: Order) => {
     setSelectedOrder(order);
     setReviewItems(order.items.map(item => ({
@@ -157,6 +195,13 @@ const ReviewPack: React.FC = () => {
     setShowPackModal(true);
   };
 
+  const openResolveModal = (review: ReviewRecord) => {
+    setSelectedReview(review);
+    setResolveSolution('');
+    setResolveRemark('');
+    setShowResolveModal(true);
+  };
+
   const pendingReviewOrders = orders.filter(o => 
     o.status === OrderStatus.PICKED
   );
@@ -165,8 +210,16 @@ const ReviewPack: React.FC = () => {
     o.status === OrderStatus.REVIEWING
   );
 
+  const exceptionOrders = orders.filter(o => 
+    o.status === OrderStatus.EXCEPTION
+  );
+
   const completedOrders = orders.filter(o => 
-    o.status === OrderStatus.PACKED || o.status === OrderStatus.COMPLETED || o.status === OrderStatus.SHIPPED
+    o.status === OrderStatus.PACKED || o.status === OrderStatus.SHIPPED || o.status === OrderStatus.COMPLETED
+  );
+
+  const discrepancyReviews = reviews.filter(r => 
+    r.status === ReviewStatus.DISCREPANCY
   );
 
   if (loading) {
@@ -201,6 +254,16 @@ const ReviewPack: React.FC = () => {
             }`}
           >
             打包管理 ({pendingPackOrders.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('exception')}
+            className={`pb-3 px-4 text-sm font-medium border-b-2 transition-colors ${
+              activeTab === 'exception'
+                ? 'border-red-600 text-red-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            异常订单 ({exceptionOrders.length})
           </button>
         </div>
       </div>
@@ -269,6 +332,7 @@ const ReviewPack: React.FC = () => {
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">复核人</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">复核时间</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -285,6 +349,16 @@ const ReviewPack: React.FC = () => {
                         </td>
                         <td className="px-6 py-4 text-sm text-gray-500">
                           {new Date(review.createdAt).toLocaleString('zh-CN')}
+                        </td>
+                        <td className="px-6 py-4">
+                          {review.status === ReviewStatus.DISCREPANCY && (
+                            <button
+                              onClick={() => openResolveModal(review)}
+                              className="text-sm text-red-600 hover:text-red-700"
+                            >
+                              处理差异
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -405,6 +479,7 @@ const ReviewPack: React.FC = () => {
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">商品数</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">创建时间</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -425,11 +500,78 @@ const ReviewPack: React.FC = () => {
                         <td className="px-6 py-4 text-sm text-gray-500">
                           {new Date(order.createdAt).toLocaleString('zh-CN')}
                         </td>
+                        <td className="px-6 py-4">
+                          {order.status === OrderStatus.PACKED && (
+                            <button
+                              onClick={() => handleShipOrder(order)}
+                              className="text-sm text-green-600 hover:text-green-700"
+                            >
+                              出库
+                            </button>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'exception' && (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+          {exceptionOrders.length === 0 ? (
+            <EmptyState
+              title="暂无异常订单"
+              description="系统中没有异常订单"
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">订单号</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">客户</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">商品数</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">创建时间</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {exceptionOrders.map((order) => (
+                    <tr key={order.id} className="hover:bg-gray-50">
+                      <td className="px-6 py-4">
+                        <span className="font-medium text-gray-900">{order.orderNo}</span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="text-sm text-gray-900">{order.customerName}</span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="text-sm text-gray-900">{order.items.length} 件</span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <StatusBadge status={order.status} />
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-500">
+                        {new Date(order.createdAt).toLocaleString('zh-CN')}
+                      </td>
+                      <td className="px-6 py-4">
+                        {discrepancyReviews.find(r => r.orderId === order.id) && (
+                          <button
+                            onClick={() => openResolveModal(discrepancyReviews.find(r => r.orderId === order.id)!)}
+                            className="text-sm text-red-600 hover:text-red-700"
+                          >
+                            处理差异
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
@@ -603,6 +745,82 @@ const ReviewPack: React.FC = () => {
                   className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   确认打包
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showResolveModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-xl max-w-lg w-full mx-4">
+            <div className="p-6 border-b border-gray-100">
+              <h2 className="text-xl font-bold text-gray-900">处理复核差异</h2>
+              <p className="text-sm text-gray-500 mt-1">订单号: {selectedReview?.orderNo}</p>
+            </div>
+            <div className="p-6 space-y-6">
+              <div>
+                <h3 className="text-sm font-medium text-gray-700 mb-3">差异明细</h3>
+                <div className="space-y-2 max-h-40 overflow-y-auto">
+                  {selectedReview?.items.map((item, index) => (
+                    <div key={index} className="flex items-center justify-between p-3 bg-red-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-gray-900">{item.skuName}</p>
+                        <p className="text-xs text-gray-500">{item.sku}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm text-gray-600">应发: {item.expectedQuantity} / 实发: {item.actualQuantity}</p>
+                        <p className="text-xs text-red-600 font-medium">差异: {item.difference}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">处理方案</label>
+                <select
+                  value={resolveSolution}
+                  onChange={(e) => setResolveSolution(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                  required
+                >
+                  <option value="">请选择处理方案</option>
+                  <option value="continue">确认无误，继续流程</option>
+                  <option value="cancel">取消订单</option>
+                  <option value="other">其他处理</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">处理备注</label>
+                <textarea
+                  value={resolveRemark}
+                  onChange={(e) => setResolveRemark(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                  rows={3}
+                  placeholder="请输入处理备注"
+                />
+              </div>
+              <div className="flex justify-end space-x-3 pt-4 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowResolveModal(false);
+                    setSelectedReview(null);
+                    setResolveSolution('');
+                    setResolveRemark('');
+                  }}
+                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResolveDiscrepancy}
+                  disabled={!resolveSolution}
+                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  确认处理
                 </button>
               </div>
             </div>
