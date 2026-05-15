@@ -766,7 +766,7 @@ async function renderAttendance(container) {
                                         <div style="margin-bottom: 1rem; display: flex; gap: 1rem; flex-wrap: wrap;">
                                             <button class="btn btn-sm btn-success" onclick="markAllOnBoard('${shift.id}')">全部上车</button>
                                             <button class="btn btn-sm btn-warning" onclick="markAllAbsent('${shift.id}')">全部缺勤</button>
-                                            <button class="btn btn-sm btn-secondary" onclick="markAllArrived('${shift.id}')">全部到站</button>
+                                            ${shift.type === 'morning' ? `<button class="btn btn-sm btn-secondary" onclick="markAllArrived('${shift.id}')">全部到站</button>` : ''}
                                         </div>
                                         <div class="student-grid">
                                             ${routeStudents.map(student => {
