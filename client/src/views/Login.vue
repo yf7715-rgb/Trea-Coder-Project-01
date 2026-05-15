@@ -3,8 +3,8 @@
     <div class="login-card">
       <div class="login-header">
         <el-icon :size="48" color="#409eff"><MedicineBox /></el-icon>
-        <h1>门诊疫苗库存管理系统</h1>
-        <p>请登录您的账号</p>
+        <h1>{{ config.title }}</h1>
+        <p>{{ config.subtitle }}</p>
       </div>
       
       <el-form ref="formRef" :model="loginForm" class="login-form">
@@ -40,24 +40,17 @@
           </el-button>
         </el-form-item>
       </el-form>
-      
-      <div class="login-tips">
-        <p>测试账号：</p>
-        <p>接种护士: nurse1 / 123456</p>
-        <p>库管: keeper1 / 123456</p>
-        <p>门诊主任: director1 / 123456</p>
-        <p>预约客服: service1 / 123456</p>
-      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { MedicineBox } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
+import { systemApi } from '../api'
 
 const router = useRouter()
 const userStore = useUserStore()
@@ -67,6 +60,20 @@ const loading = ref(false)
 const loginForm = ref({
   username: '',
   password: ''
+})
+
+const config = ref({
+  title: '门诊疫苗库存管理系统',
+  subtitle: '请登录您的账号'
+})
+
+onMounted(async () => {
+  try {
+    const res = await systemApi.getLoginConfig()
+    config.value = res.data
+  } catch (e) {
+    console.error('获取登录配置失败:', e)
+  }
 })
 
 const handleLogin = async () => {

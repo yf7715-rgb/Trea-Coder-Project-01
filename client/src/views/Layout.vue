@@ -3,7 +3,7 @@
     <el-aside width="240px" class="sidebar">
       <div class="logo">
         <el-icon :size="24" color="#409eff"><MedicineBox /></el-icon>
-        <span>疫苗管理系统</span>
+        <span>{{ systemName }}</span>
       </div>
       
       <el-menu
@@ -13,44 +13,9 @@
         text-color="#bfcbd9"
         active-text-color="#409eff"
       >
-        <el-menu-item index="/dashboard">
-          <el-icon><DataBoard /></el-icon>
-          <span>仪表盘</span>
-        </el-menu-item>
-        
-        <el-menu-item index="/vaccines">
-          <el-icon><Medicine /></el-icon>
-          <span>疫苗信息</span>
-        </el-menu-item>
-        
-        <el-menu-item index="/batches">
-          <el-icon><Box /></el-icon>
-          <span>批次管理</span>
-        </el-menu-item>
-        
-        <el-menu-item index="/appointments">
-          <el-icon><Calendar /></el-icon>
-          <span>预约管理</span>
-        </el-menu-item>
-        
-        <el-menu-item index="/inoculations">
-          <el-icon><User /></el-icon>
-          <span>接种记录</span>
-        </el-menu-item>
-        
-        <el-menu-item index="/damages">
-          <el-icon><Delete /></el-icon>
-          <span>报损管理</span>
-        </el-menu-item>
-        
-        <el-menu-item index="/transfers">
-          <el-icon><Transfer /></el-icon>
-          <span>调拨管理</span>
-        </el-menu-item>
-        
-        <el-menu-item index="/cold-chain">
-          <el-icon><Snowflake /></el-icon>
-          <span>冷链监控</span>
+        <el-menu-item v-for="item in menuItems" :key="item.key" :index="item.path">
+          <component :is="getIconComponent(item.icon)" />
+          <span>{{ item.name }}</span>
         </el-menu-item>
       </el-menu>
     </el-aside>
@@ -84,17 +49,51 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MedicineBox, DataBoard, Medicine, Box, Calendar, User, Delete, Transfer, Snowflake, Avatar, ArrowDown } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
+import { systemApi } from '../api'
 
 const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 
 const activeMenu = computed(() => route.path)
+const menuItems = ref([])
+const systemName = ref('疫苗管理系统')
+
+const iconMap = {
+  DataBoard, Medicine, Box, Calendar, User, Delete, Transfer, Snowflake
+}
+
+const getIconComponent = (iconName) => {
+  return iconMap[iconName] || DataBoard
+}
+
+const loadMenu = async () => {
+  try {
+    const res = await systemApi.getUserMenu()
+    menuItems.value = res.data.menu
+  } catch (e) {
+    console.error('加载菜单失败:', e)
+    menuItems.value = [
+      { key: 'dashboard', name: '仪表盘', icon: 'DataBoard', path: '/dashboard' },
+      { key: 'vaccines', name: '疫苗信息', icon: 'Medicine', path: '/vaccines' },
+      { key: 'batches', name: '批次管理', icon: 'Box', path: '/batches' },
+      { key: 'appointments', name: '预约管理', icon: 'Calendar', path: '/appointments' },
+      { key: 'inoculations', name: '接种记录', icon: 'User', path: '/inoculations' },
+      { key: 'damages', name: '报损管理', icon: 'Delete', path: '/damages' },
+      { key: 'transfers', name: '调拨管理', icon: 'Transfer', path: '/transfers' },
+      { key: 'cold-chain', name: '冷链监控', icon: 'Snowflake', path: '/cold-chain' }
+    ]
+  }
+}
+
+onMounted(() => {
+  loadMenu()
+})
 
 const handleCommand = async (command) => {
   if (command === 'logout') {

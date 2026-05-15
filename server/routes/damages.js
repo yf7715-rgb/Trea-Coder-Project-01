@@ -1,9 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const damageController = require('../controllers/damageController');
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, requireRole } = require('../middleware/auth');
 
-router.get('/', authenticateToken, damageController.getAllDamages);
-router.post('/', authenticateToken, damageController.createDamage);
+router.get('/', authenticateToken, requireRole('keeper', 'director'), damageController.getAllDamages);
+router.post('/', authenticateToken, requireRole('keeper', 'director'), damageController.createDamage);
 
 module.exports = router;

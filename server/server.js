@@ -11,6 +11,7 @@ const inoculationRoutes = require('./routes/inoculations');
 const damageRoutes = require('./routes/damages');
 const transferRoutes = require('./routes/transfers');
 const coldChainRoutes = require('./routes/coldChain');
+const systemRoutes = require('./routes/system');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -20,6 +21,7 @@ app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 
 app.use('/api/auth', authRoutes);
+app.use('/api/system', systemRoutes);
 app.use('/api/vaccines', vaccineRoutes);
 app.use('/api/batches', batchRoutes);
 app.use('/api/appointments', appointmentRoutes);

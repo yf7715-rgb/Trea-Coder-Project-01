@@ -34,7 +34,13 @@ export const authApi = {
   login: (data) => api.post('/auth/login', data),
   getCurrentUser: () => api.get('/auth/me'),
   logout: () => api.post('/auth/logout')
-}
+};
+
+export const systemApi = {
+  getLoginConfig: () => api.get('/system/login-config'),
+  getUserMenu: () => api.get('/system/menu'),
+  getSystemConfig: () => api.get('/system/config')
+};
 
 export const vaccineApi = {
   getAll: (params) => api.get('/vaccines', { params }),
