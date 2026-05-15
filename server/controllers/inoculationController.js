@@ -57,7 +57,7 @@ exports.createInoculation = (req, res) => {
     return res.status(400).json({ error: '请填写必填字段' });
   }
 
-  db.get('SELECT available_quantity FROM inventory WHERE batch_id = ?', [batch_id], (err, inventory) => {
+  db.get('SELECT available_quantity, reserved_quantity FROM inventory WHERE batch_id = ?', [batch_id], (err, inventory) => {
     if (err) {
       return res.status(500).json({ error: '查询库存失败' });
     }
@@ -81,15 +81,30 @@ exports.createInoculation = (req, res) => {
           return res.status(500).json({ error: '记录接种失败' });
         }
 
-        const inventorySql = `
-          UPDATE inventory 
-          SET used_quantity = used_quantity + 1, 
-              available_quantity = available_quantity - 1,
-              last_updated = CURRENT_TIMESTAMP
-          WHERE batch_id = ?
-        `;
+        let inventorySql;
+        let params;
+        
+        if (appointment_id && inventory.reserved_quantity > 0) {
+          inventorySql = `
+            UPDATE inventory 
+            SET used_quantity = used_quantity + 1, 
+                reserved_quantity = reserved_quantity - 1,
+                last_updated = CURRENT_TIMESTAMP
+            WHERE batch_id = ?
+          `;
+          params = [batch_id];
+        } else {
+          inventorySql = `
+            UPDATE inventory 
+            SET used_quantity = used_quantity + 1, 
+                available_quantity = available_quantity - 1,
+                last_updated = CURRENT_TIMESTAMP
+            WHERE batch_id = ?
+          `;
+          params = [batch_id];
+        }
 
-        db.run(inventorySql, [batch_id], function(err) {
+        db.run(inventorySql, params, function(err) {
           if (err) {
             db.run('ROLLBACK');
             return res.status(500).json({ error: '扣减库存失败' });

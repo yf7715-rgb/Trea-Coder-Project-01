@@ -229,81 +229,96 @@ function initDatabase() {
 
       const insertBatch = db.prepare('INSERT OR IGNORE INTO vaccine_batches (vaccine_id, batch_no, manufacture_date, expiry_date, quantity, storage_temp, status, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
       const insertInventory = db.prepare('INSERT OR IGNORE INTO inventory (batch_id, total_quantity, available_quantity, last_updated) VALUES (?, ?, ?, ?)');
+      const batchIds = [];
       
       batchData.forEach(b => {
-        insertBatch.run(b.vaccineId, b.batchNo, b.mfgDate, b.expDate, b.qty, b.temp, b.status, 2, '2026-05-10 09:00:00');
-        const batchId = this.lastID;
-        insertInventory.run(insertBatch.lastID, b.qty, b.qty, '2026-05-10 09:00:00');
+        const result = insertBatch.run(b.vaccineId, b.batchNo, b.mfgDate, b.expDate, b.qty, b.temp, b.status, 2, '2026-05-10 09:00:00');
+        const batchId = insertBatch.lastID;
+        batchIds.push(batchId);
+        insertInventory.run(batchId, b.qty, b.qty, '2026-05-10 09:00:00');
       });
 
-      setTimeout(() => {
-        db.run('UPDATE inventory SET available_quantity = 445, used_quantity = 15, reserved_quantity = 40, transferred_quantity = 0 WHERE batch_id = 1');
-        db.run('UPDATE inventory SET available_quantity = 248, used_quantity = 50, reserved_quantity = 0, damaged_quantity = 2 WHERE batch_id = 2');
-        db.run('UPDATE inventory SET available_quantity = 95, used_quantity = 100, reserved_quantity = 0, damaged_quantity = 5 WHERE batch_id = 3');
-        db.run('UPDATE inventory SET available_quantity = 150, used_quantity = 0, reserved_quantity = 0, damaged_quantity = 0 WHERE batch_id = 4');
-        db.run('UPDATE inventory SET available_quantity = 0, used_quantity = 90, reserved_quantity = 0, damaged_quantity = 10 WHERE batch_id = 5');
+      const updateInv = db.prepare('UPDATE inventory SET available_quantity = ?, used_quantity = ?, reserved_quantity = ?, damaged_quantity = ?, transferred_quantity = ?, last_updated = ? WHERE batch_id = ?');
+      const inventoryUpdates = [
+        { batchIdx: 0, available: 445, used: 15, reserved: 40, damaged: 0, transferred: 50 },
+        { batchIdx: 1, available: 248, used: 50, reserved: 0, damaged: 2, transferred: 0 },
+        { batchIdx: 2, available: 95, used: 100, reserved: 0, damaged: 5, transferred: 0 },
+        { batchIdx: 3, available: 150, used: 0, reserved: 0, damaged: 0, transferred: 0 },
+        { batchIdx: 4, available: 0, used: 90, reserved: 0, damaged: 10, transferred: 0 }
+      ];
+      inventoryUpdates.forEach(u => {
+        updateInv.run(u.available, u.used, u.reserved, u.damaged, u.transferred, '2026-05-15 08:00:00', batchIds[u.batchIdx]);
+      });
 
-        const appointments = [
-          { no: 'APPT20260515001', name: '张三', phone: '13900139001', idcard: '110101199001011234', vaccineId: 1, batchId: 1, date: '2026-05-15', time: '09:00', status: 'pending', createdBy: 4 },
-          { no: 'APPT20260515002', name: '李四', phone: '13900139002', idcard: '110101199102022345', vaccineId: 2, batchId: 2, date: '2026-05-15', time: '09:30', status: 'completed', createdBy: 4 },
-          { no: 'APPT20260515003', name: '王五', phone: '13900139003', idcard: '110101199203033456', vaccineId: 3, batchId: 3, date: '2026-05-14', time: '14:00', status: 'cancelled', createdBy: 4 },
-          { no: 'APPT20260516001', name: '赵六', phone: '13900139004', idcard: '110101199304044567', vaccineId: 1, batchId: 1, date: '2026-05-16', time: '10:00', status: 'pending', createdBy: 4 },
-          { no: 'APPT20260516002', name: '钱七', phone: '13900139005', idcard: '110101199405055678', vaccineId: 1, batchId: 1, date: '2026-05-16', time: '10:30', status: 'pending', createdBy: 4 }
-        ];
-        const insertAppt = db.prepare('INSERT OR IGNORE INTO appointments (appointment_no, patient_name, patient_phone, patient_idcard, vaccine_id, batch_id, appointment_date, appointment_time, status, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-        appointments.forEach(a => {
-          insertAppt.run(a.no, a.name, a.phone, a.idcard, a.vaccineId, a.batchId, a.date, a.time, a.status, a.createdBy, a.date + ' ' + a.time + ':00');
-        });
+      const appointments = [
+        { no: 'APPT20260515001', name: '张三', phone: '13900139001', idcard: '110101199001011234', vaccineId: 1, batchId: batchIds[0], date: '2026-05-15', time: '09:00', status: 'pending', createdBy: 4 },
+        { no: 'APPT20260515002', name: '李四', phone: '13900139002', idcard: '110101199102022345', vaccineId: 2, batchId: batchIds[1], date: '2026-05-15', time: '09:30', status: 'completed', createdBy: 4 },
+        { no: 'APPT20260515003', name: '王五', phone: '13900139003', idcard: '110101199203033456', vaccineId: 3, batchId: batchIds[2], date: '2026-05-14', time: '14:00', status: 'cancelled', createdBy: 4 },
+        { no: 'APPT20260516001', name: '赵六', phone: '13900139004', idcard: '110101199304044567', vaccineId: 1, batchId: batchIds[0], date: '2026-05-16', time: '10:00', status: 'pending', createdBy: 4 },
+        { no: 'APPT20260516002', name: '钱七', phone: '13900139005', idcard: '110101199405055678', vaccineId: 1, batchId: batchIds[0], date: '2026-05-16', time: '10:30', status: 'pending', createdBy: 4 }
+      ];
+      const insertAppt = db.prepare('INSERT OR IGNORE INTO appointments (appointment_no, patient_name, patient_phone, patient_idcard, vaccine_id, batch_id, appointment_date, appointment_time, status, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      appointments.forEach(a => {
+        insertAppt.run(a.no, a.name, a.phone, a.idcard, a.vaccineId, a.batchId, a.date, a.time, a.status, a.createdBy, a.date + ' ' + a.time + ':00');
+      });
 
-        const inoculations = [
-          { apptId: 2, name: '李四', phone: '13900139002', vaccineId: 2, batchId: 2, site: '左臂三角肌', date: '2026-05-15 09:35:00', nurseId: 1, remark: '接种顺利，无不良反应' },
-          { apptId: null, name: '孙八', phone: '13900139006', vaccineId: 1, batchId: 1, site: '右臂三角肌', date: '2026-05-15 10:15:00', nurseId: 1, remark: '现场挂号接种' },
-          { apptId: null, name: '周九', phone: '13900139007', vaccineId: 3, batchId: 3, site: '左臂三角肌', date: '2026-05-14 14:20:00', nurseId: 1, remark: '' }
-        ];
-        const insertInoc = db.prepare('INSERT OR IGNORE INTO inoculations (appointment_id, patient_name, patient_phone, vaccine_id, batch_id, inoculation_site, inoculation_date, nurse_id, remark, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-        inoculations.forEach(i => {
-          insertInoc.run(i.apptId, i.name, i.phone, i.vaccineId, i.batchId, i.site, i.date, i.nurseId, i.remark, 'completed');
-        });
+      const inoculations = [
+        { apptId: 2, name: '李四', phone: '13900139002', vaccineId: 2, batchId: batchIds[1], site: '左臂三角肌', date: '2026-05-15 09:35:00', nurseId: 1, remark: '接种顺利，无不良反应' },
+        { apptId: null, name: '孙八', phone: '13900139006', vaccineId: 1, batchId: batchIds[0], site: '右臂三角肌', date: '2026-05-15 10:15:00', nurseId: 1, remark: '现场挂号接种' },
+        { apptId: null, name: '周九', phone: '13900139007', vaccineId: 3, batchId: batchIds[2], site: '左臂三角肌', date: '2026-05-14 14:20:00', nurseId: 1, remark: '' }
+      ];
+      const insertInoc = db.prepare('INSERT OR IGNORE INTO inoculations (appointment_id, patient_name, patient_phone, vaccine_id, batch_id, inoculation_site, inoculation_date, nurse_id, remark, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      inoculations.forEach(i => {
+        insertInoc.run(i.apptId, i.name, i.phone, i.vaccineId, i.batchId, i.site, i.date, i.nurseId, i.remark, 'completed');
+      });
 
-        const damages = [
-          { batchId: 3, qty: 5, reason: '破损', date: '2026-05-12', reporterId: 2, remark: '运输过程中包装盒挤压破损' },
-          { batchId: 5, qty: 10, reason: '过期', date: '2026-05-10', reporterId: 2, remark: '库存清库发现过期疫苗' },
-          { batchId: 2, qty: 2, reason: '污染', date: '2026-05-08', reporterId: 2, remark: '瓶塞松动疑似污染' }
-        ];
-        const insertDamage = db.prepare('INSERT OR IGNORE INTO damages (batch_id, quantity, reason, damage_date, reporter_id, remark, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
-        damages.forEach(d => {
-          insertDamage.run(d.batchId, d.qty, d.reason, d.date, d.reporterId, d.remark, d.date + ' 10:00:00');
-        });
+      const damages = [
+        { batchId: batchIds[2], qty: 5, reason: '破损', date: '2026-05-12', reporterId: 2, remark: '运输过程中包装盒挤压破损' },
+        { batchId: batchIds[4], qty: 10, reason: '过期', date: '2026-05-10', reporterId: 2, remark: '库存清库发现过期疫苗' },
+        { batchId: batchIds[1], qty: 2, reason: '污染', date: '2026-05-08', reporterId: 2, remark: '瓶塞松动疑似污染' }
+      ];
+      const insertDamage = db.prepare('INSERT OR IGNORE INTO damages (batch_id, quantity, reason, damage_date, reporter_id, remark, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+      damages.forEach(d => {
+        insertDamage.run(d.batchId, d.qty, d.reason, d.date, d.reporterId, d.remark, d.date + ' 10:00:00');
+      });
 
-        const transfers = [
-          { no: 'TRANS20260510001', from: '中心门诊', to: '社区卫生站A', vaccineId: 1, batchId: 1, qty: 50, status: 'approved', applicantId: 2, approverId: 3, applyDate: '2026-05-10', approveDate: '2026-05-10', remark: '社区卫生站疫苗缺口补充' },
-          { no: 'TRANS20260512001', from: '中心门诊', to: '社区卫生站B', vaccineId: 2, batchId: 2, qty: 30, status: 'pending', applicantId: 2, approverId: null, applyDate: '2026-05-12', approveDate: null, remark: '紧急调拨申请' },
-          { no: 'TRANS20260508001', from: '中心门诊', to: '社区卫生站C', vaccineId: 3, batchId: 3, qty: 20, status: 'rejected', applicantId: 2, approverId: 3, applyDate: '2026-05-08', approveDate: '2026-05-08', remark: '库存不足，驳回申请' }
-        ];
-        const insertTransfer = db.prepare('INSERT OR IGNORE INTO transfers (transfer_no, from_clinic, to_clinic, vaccine_id, batch_id, quantity, status, applicant_id, approver_id, apply_date, approve_date, remark) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-        transfers.forEach(t => {
-          insertTransfer.run(t.no, t.from, t.to, t.vaccineId, t.batchId, t.qty, t.status, t.applicantId, t.approverId, t.applyDate, t.approveDate, t.remark);
-        });
+      const transfers = [
+        { no: 'TRANS20260510001', from: '中心门诊', to: '社区卫生站A', vaccineId: 1, batchId: batchIds[0], qty: 50, status: 'approved', applicantId: 2, approverId: 3, applyDate: '2026-05-10', approveDate: '2026-05-10', remark: '社区卫生站疫苗缺口补充' },
+        { no: 'TRANS20260512001', from: '中心门诊', to: '社区卫生站B', vaccineId: 2, batchId: batchIds[1], qty: 30, status: 'pending', applicantId: 2, approverId: null, applyDate: '2026-05-12', approveDate: null, remark: '紧急调拨申请' },
+        { no: 'TRANS20260508001', from: '中心门诊', to: '社区卫生站C', vaccineId: 3, batchId: batchIds[2], qty: 20, status: 'rejected', applicantId: 2, approverId: 3, applyDate: '2026-05-08', approveDate: '2026-05-08', remark: '库存不足，驳回申请' }
+      ];
+      const insertTransfer = db.prepare('INSERT OR IGNORE INTO transfers (transfer_no, from_clinic, to_clinic, vaccine_id, batch_id, quantity, status, applicant_id, approver_id, apply_date, approve_date, remark) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+      transfers.forEach(t => {
+        insertTransfer.run(t.no, t.from, t.to, t.vaccineId, t.batchId, t.qty, t.status, t.applicantId, t.approverId, t.applyDate, t.approveDate, t.remark);
+      });
 
-        const coldChainRecords = [
-          { batchId: 1, temp: 5.0, time: '2026-05-15 08:00:00', recorderId: 2, status: 'normal', remark: '' },
-          { batchId: 1, temp: 5.2, time: '2026-05-15 12:00:00', recorderId: 2, status: 'normal', remark: '' },
-          { batchId: 1, temp: 4.8, time: '2026-05-15 16:00:00', recorderId: 2, status: 'normal', remark: '' },
-          { batchId: 2, temp: 9.5, time: '2026-05-14 14:30:00', recorderId: 2, status: 'abnormal', remark: '制冷设备短暂故障，温度偏高，已恢复' },
-          { batchId: 2, temp: 4.0, time: '2026-05-14 15:30:00', recorderId: 2, status: 'normal', remark: '设备修复后温度回落' },
-          { batchId: 3, temp: 5.5, time: '2026-05-15 08:00:00', recorderId: 2, status: 'normal', remark: '' },
-          { batchId: 4, temp: 1.5, time: '2026-05-13 20:00:00', recorderId: 2, status: 'abnormal', remark: '夜间温度过低，已调整温控设置' },
-          { batchId: 4, temp: 3.0, time: '2026-05-14 08:00:00', recorderId: 2, status: 'normal', remark: '' },
-          { batchId: 5, temp: 6.5, time: '2026-05-15 08:00:00', recorderId: 2, status: 'normal', remark: '' }
-        ];
-        const insertCC = db.prepare('INSERT OR IGNORE INTO cold_chain (batch_id, temperature, record_time, recorder_id, status, remark) VALUES (?, ?, ?, ?, ?, ?)');
-        coldChainRecords.forEach(c => {
-          insertCC.run(c.batchId, c.temp, c.time, c.recorderId, c.status, c.remark);
-        });
+      const coldChainRecords = [
+        { batchId: batchIds[0], temp: 5.0, time: '2026-05-15 08:00:00', recorderId: 2, status: 'normal', remark: '' },
+        { batchId: batchIds[0], temp: 5.2, time: '2026-05-15 12:00:00', recorderId: 2, status: 'normal', remark: '' },
+        { batchId: batchIds[0], temp: 4.8, time: '2026-05-15 16:00:00', recorderId: 2, status: 'normal', remark: '' },
+        { batchId: batchIds[1], temp: 9.5, time: '2026-05-14 14:30:00', recorderId: 2, status: 'abnormal', remark: '制冷设备短暂故障，温度偏高，已恢复' },
+        { batchId: batchIds[1], temp: 4.0, time: '2026-05-14 15:30:00', recorderId: 2, status: 'normal', remark: '设备修复后温度回落' },
+        { batchId: batchIds[2], temp: 5.5, time: '2026-05-15 08:00:00', recorderId: 2, status: 'normal', remark: '' },
+        { batchId: batchIds[3], temp: 1.5, time: '2026-05-13 20:00:00', recorderId: 2, status: 'abnormal', remark: '夜间温度过低，已调整温控设置' },
+        { batchId: batchIds[3], temp: 3.0, time: '2026-05-14 08:00:00', recorderId: 2, status: 'normal', remark: '' },
+        { batchId: batchIds[4], temp: 6.5, time: '2026-05-15 08:00:00', recorderId: 2, status: 'normal', remark: '' }
+      ];
+      const insertCC = db.prepare('INSERT OR IGNORE INTO cold_chain (batch_id, temperature, record_time, recorder_id, status, remark) VALUES (?, ?, ?, ?, ?, ?)');
+      coldChainRecords.forEach(c => {
+        insertCC.run(c.batchId, c.temp, c.time, c.recorderId, c.status, c.remark);
+      });
 
-        console.log('数据库初始化完成！');
-        resolve();
-      }, 500);
+      insertBatch.finalize();
+      insertInventory.finalize();
+      updateInv.finalize();
+      insertAppt.finalize();
+      insertInoc.finalize();
+      insertDamage.finalize();
+      insertTransfer.finalize();
+      insertCC.finalize();
+
+      console.log('数据库初始化完成！');
+      resolve();
     });
   });
 }
