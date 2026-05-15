@@ -136,6 +136,7 @@ export let prescriptions = [
     id: 'RX001',
     patientId: 'P001',
     doctorId: 'D001',
+    createdBy: 'D001',
     createdAt: '2026-05-14 09:30:00',
     status: 'pending',
     items: [
@@ -143,12 +144,17 @@ export let prescriptions = [
       { medicineId: 'M005', quantity: 1, remark: '' }
     ],
     diagnosis: '上呼吸道感染、高血压',
-    warnings: []
+    warnings: [],
+    timeline: [
+      { status: 'pending', time: '2026-05-14 09:30:00', operator: 'D001', remark: '医生开方提交' }
+    ],
+    version: 1
   },
   {
     id: 'RX002',
     patientId: 'P002',
     doctorId: 'D002',
+    createdBy: 'D002',
     createdAt: '2026-05-14 10:15:00',
     status: 'pending',
     items: [
@@ -157,12 +163,17 @@ export let prescriptions = [
       { medicineId: 'M010', quantity: 1, remark: '' }
     ],
     diagnosis: '支气管哮喘急性发作',
-    warnings: []
+    warnings: [],
+    timeline: [
+      { status: 'pending', time: '2026-05-14 10:15:00', operator: 'D002', remark: '医生开方提交' }
+    ],
+    version: 1
   },
   {
     id: 'RX003',
     patientId: 'P003',
     doctorId: 'D001',
+    createdBy: 'D001',
     createdAt: '2026-05-13 14:20:00',
     status: 'approved',
     auditorId: 'PH001',
@@ -172,27 +183,40 @@ export let prescriptions = [
       { medicineId: 'M006', quantity: 2, remark: '' }
     ],
     diagnosis: '高血压2级、2型糖尿病',
-    warnings: []
+    warnings: [],
+    timeline: [
+      { status: 'pending', time: '2026-05-13 14:20:00', operator: 'D001', remark: '医生开方提交' },
+      { status: 'approved', time: '2026-05-13 14:45:00', operator: 'PH001', remark: '药师审核通过' }
+    ],
+    version: 1
   },
   {
     id: 'RX004',
     patientId: 'P001',
     doctorId: 'D001',
+    createdBy: 'D001',
     createdAt: '2026-05-13 11:00:00',
     status: 'rejected',
     auditorId: 'PH002',
     rejectedAt: '2026-05-13 11:30:00',
     rejectReason: '患者有青霉素过敏史，阿莫西林禁用',
+    rejectSuggestion: '建议更换为大环内酯类抗生素',
     items: [
       { medicineId: 'M001', quantity: 2, remark: '' }
     ],
     diagnosis: '支气管炎',
-    warnings: []
+    warnings: [],
+    timeline: [
+      { status: 'pending', time: '2026-05-13 11:00:00', operator: 'D001', remark: '医生开方提交' },
+      { status: 'rejected', time: '2026-05-13 11:30:00', operator: 'PH002', remark: '患者有青霉素过敏史，阿莫西林禁用' }
+    ],
+    version: 1
   },
   {
     id: 'RX005',
     patientId: 'P003',
     doctorId: 'D001',
+    createdBy: 'D001',
     createdAt: '2026-05-12 08:45:00',
     status: 'dispensed',
     auditorId: 'PH001',
@@ -203,7 +227,13 @@ export let prescriptions = [
       { medicineId: 'M007', quantity: 1, remark: '' }
     ],
     diagnosis: '慢性胃炎',
-    warnings: []
+    warnings: [],
+    timeline: [
+      { status: 'pending', time: '2026-05-12 08:45:00', operator: 'D001', remark: '医生开方提交' },
+      { status: 'approved', time: '2026-05-12 09:15:00', operator: 'PH001', remark: '药师审核通过' },
+      { status: 'dispensed', time: '2026-05-12 09:30:00', operator: 'PH002', remark: '药房确认发药' }
+    ],
+    version: 1
   }
 ]
 

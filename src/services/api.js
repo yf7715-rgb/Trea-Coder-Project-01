@@ -99,6 +99,14 @@ function checkInteractions(medicineIds) {
   return warnings
 }
 
+function getOperatorName(operatorId) {
+  const pharmacist = pharmacists.find(p => p.id === operatorId)
+  if (pharmacist) return `${pharmacist.name}（${pharmacist.title}）`
+  const doctor = doctors.find(d => d.id === operatorId)
+  if (doctor) return `${doctor.name}（${doctor.dept}）`
+  return '系统'
+}
+
 export const api = {
   getPrescriptions: (status = null) => {
     return new Promise((resolve, reject) => {
@@ -199,18 +207,25 @@ export const api = {
     })
   },
 
+  getOperatorName,
+
   approvePrescription: (id, pharmacistId, remark = '') => {
     return new Promise((resolve, reject) => {
       setTimeout(() => {
         try {
           const index = prescriptionData.findIndex(p => p.id === id)
-          if (index !== -1 && prescriptionData[index].status === 'pending') {
+          if (index !== -1 && (prescriptionData[index].status === 'pending' || prescriptionData[index].status === 'rejected')) {
+            const now = getCurrentTime()
             prescriptionData[index] = {
               ...prescriptionData[index],
               status: 'approved',
               auditorId: pharmacistId,
-              approvedAt: getCurrentTime(),
-              auditRemark: remark
+              approvedAt: now,
+              auditRemark: remark || '审核通过',
+              timeline: [
+                ...prescriptionData[index].timeline,
+                { status: 'approved', time: now, operator: pharmacistId, remark: remark || '药师审核通过' }
+              ]
             }
             resolve(prescriptionData[index])
           } else {
@@ -229,12 +244,18 @@ export const api = {
         try {
           const index = prescriptionData.findIndex(p => p.id === id)
           if (index !== -1 && prescriptionData[index].status === 'pending') {
+            const now = getCurrentTime()
             prescriptionData[index] = {
               ...prescriptionData[index],
               status: 'rejected',
               auditorId: pharmacistId,
-              rejectedAt: getCurrentTime(),
-              rejectReason: reason
+              rejectedAt: now,
+              rejectReason: reason,
+              rejectSuggestion: suggestion,
+              timeline: [
+                ...prescriptionData[index].timeline,
+                { status: 'rejected', time: now, operator: pharmacistId, remark: reason }
+              ]
             }
 
             const newIntervention = {
@@ -244,7 +265,7 @@ export const api = {
               type: 'reject',
               reason,
               suggestion,
-              createdAt: getCurrentTime()
+              createdAt: now
             }
             interventionData.push(newIntervention)
 
@@ -265,11 +286,16 @@ export const api = {
         try {
           const index = prescriptionData.findIndex(p => p.id === id)
           if (index !== -1 && prescriptionData[index].status === 'approved') {
+            const now = getCurrentTime()
             prescriptionData[index] = {
               ...prescriptionData[index],
               status: 'dispensed',
               dispenserId,
-              dispensedAt: getCurrentTime()
+              dispensedAt: now,
+              timeline: [
+                ...prescriptionData[index].timeline,
+                { status: 'dispensed', time: now, operator: dispenserId, remark: '药房确认发药' }
+              ]
             }
             resolve(prescriptionData[index])
           } else {
@@ -282,23 +308,34 @@ export const api = {
     })
   },
 
-  resubmitPrescription: (id, items, diagnosis) => {
+  resubmitPrescription: (id, items, diagnosis, doctorId) => {
     return new Promise((resolve, reject) => {
       setTimeout(() => {
         try {
           const index = prescriptionData.findIndex(p => p.id === id)
-          if (index !== -1) {
+          if (index !== -1 && prescriptionData[index].status === 'rejected') {
+            const now = getCurrentTime()
             prescriptionData[index] = {
               ...prescriptionData[index],
               items,
               diagnosis,
               status: 'pending',
-              updatedAt: getCurrentTime(),
-              resubmittedAt: getCurrentTime()
+              updatedAt: now,
+              resubmittedAt: now,
+              resubmitCount: (prescriptionData[index].resubmitCount || 0) + 1,
+              version: (prescriptionData[index].version || 1) + 1,
+              auditorId: undefined,
+              rejectedAt: undefined,
+              rejectReason: undefined,
+              rejectSuggestion: undefined,
+              timeline: [
+                ...prescriptionData[index].timeline,
+                { status: 'pending', time: now, operator: doctorId, remark: '医生修改后重新提交审核' }
+              ]
             }
             resolve(prescriptionData[index])
           } else {
-            reject(new Error('重新提交失败：处方不存在'))
+            reject(new Error('重新提交失败：处方状态不正确'))
           }
         } catch (error) {
           reject(new Error('重新提交失败'))

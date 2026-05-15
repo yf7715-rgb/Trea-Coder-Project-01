@@ -1,9 +1,23 @@
 import React, { useState, useEffect } from 'react'
-import { ArrowLeft, User, Stethoscope, Pill, Check, X, Package, AlertTriangle, FileText, Edit2, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, User, Pill, Check, X, Package, AlertTriangle, Clock, Activity } from 'lucide-react'
 import { api } from '../services/api'
 import Loading from '../components/Loading'
 import WarningAlert from '../components/WarningAlert'
 import StatusTag from '../components/StatusTag'
+
+const statusIconMap = {
+  pending: Clock,
+  approved: Check,
+  rejected: X,
+  dispensed: Package
+}
+
+const statusLabelMap = {
+  pending: '提交审核',
+  approved: '审核通过',
+  rejected: '退回修改',
+  dispensed: '确认发药'
+}
 
 export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmacist', onUpdate }) {
   const [prescription, setPrescription] = useState(null)
@@ -11,9 +25,6 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
   const [doctor, setDoctor] = useState(null)
   const [medicines, setMedicines] = useState([])
   const [allMedicines, setAllMedicines] = useState([])
-  const [auditor, setAuditor] = useState(null)
-  const [dispenser, setDispenser] = useState(null)
-  const [interventions, setInterventions] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [showAuditModal, setShowAuditModal] = useState(false)
@@ -39,26 +50,17 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
       setEditDiagnosis(p.diagnosis)
       setEditItems(p.items.map(item => ({ ...item })))
 
-      const [pat, doc, medList, inters, allMeds] = await Promise.all([
+      const [pat, doc, medList, allMeds] = await Promise.all([
         api.getPatient(p.patientId),
         api.getDoctor(p.doctorId),
         Promise.all(p.items.map(item => api.getMedicine(item.medicineId))),
-        api.getInterventions(id),
         api.getMedicines()
       ])
 
       setPatient(pat)
       setDoctor(doc)
       setMedicines(medList)
-      setInterventions(inters)
       setAllMedicines(allMeds)
-
-      if (p.auditorId) {
-        setAuditor(await api.getPharmacist(p.auditorId))
-      }
-      if (p.dispenserId) {
-        setDispenser(await api.getPharmacist(p.dispenserId))
-      }
     } catch (error) {
       setError(error.message)
     } finally {
@@ -148,7 +150,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
     }
     setProcessing(true)
     try {
-      await api.resubmitPrescription(id, editItems, editDiagnosis)
+      await api.resubmitPrescription(id, editItems, editDiagnosis, 'D001')
       setSuccessMessage('处方已重新提交审核')
       setTimeout(() => setSuccessMessage(''), 3000)
       setIsEditing(false)
@@ -191,7 +193,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
   if (!prescription) {
     return (
       <div style={{ padding: '40px 20px', textAlign: 'center', color: '#999' }}>
-        <FileText size={48} style={{ marginBottom: '16px', opacity: 0.4 }} />
+        <AlertTriangle size={48} style={{ marginBottom: '16px', opacity: 0.4 }} />
         <p>处方不存在</p>
       </div>
     )
@@ -262,12 +264,32 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
       }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#333', marginBottom: '8px' }}>
-              处方 {prescription.id}
-            </h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+              <h2 style={{ fontSize: '18px', fontWeight: 600, color: '#333', margin: 0 }}>
+                处方 {prescription.id}
+              </h2>
+              {prescription.version > 1 && (
+                <span style={{
+                  fontSize: '12px',
+                  color: '#1890ff',
+                  backgroundColor: '#e6f7ff',
+                  padding: '2px 8px',
+                  borderRadius: '4px'
+                }}>
+                  v{prescription.version}
+                </span>
+              )}
+            </div>
             <StatusTag status={prescription.status} statusMap={api.statusMap} />
           </div>
-          <span style={{ color: '#999', fontSize: '13px' }}>{prescription.createdAt}</span>
+          <div style={{ textAlign: 'right' }}>
+            <div style={{ color: '#999', fontSize: '13px' }}>{prescription.createdAt}</div>
+            {prescription.resubmitCount > 0 && (
+              <div style={{ color: '#faad14', fontSize: '12px', marginTop: '4px' }}>
+                已重新提交 {prescription.resubmitCount} 次
+              </div>
+            )}
+          </div>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '24px' }}>
@@ -283,7 +305,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{ width: '36px', height: '36px', borderRadius: '50%', backgroundColor: '#f0f5ff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Stethoscope size={18} color="#2f54eb" />
+              <User size={18} color="#2f54eb" />
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#999' }}>开方医生</div>
@@ -359,7 +381,10 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
                     fontSize: '13px'
                   }}
                 >
-                  <Plus size={14} />添加药品
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M8 3.33331V12.6666M3.33331 8H12.6666" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  </svg>
+                  添加药品
                 </button>
               </div>
 
@@ -443,7 +468,9 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
                             cursor: 'pointer'
                           }}
                         >
-                          <Trash2 size={14} />
+                          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M2 4H14M12.6667 4L12 13.3333C12 13.7754 11.8244 14.1993 11.5216 14.5121C11.2188 14.8249 10.811 15 10.3997 15H5.60034C5.18903 15 4.7812 14.8249 4.47843 14.5121C4.17565 14.1993 4 13.7754 4 13.3333L3.33333 4H12.6667ZM6.33333 7.33333V11M9.66667 7.33333V11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                          </svg>
                         </button>
                       </div>
                     )
@@ -537,97 +564,66 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
         )}
       </div>
 
-      {prescription.status === 'rejected' && (
+      {prescription.timeline && prescription.timeline.length > 0 && (
         <div style={{
           backgroundColor: '#fff',
           borderRadius: '8px',
           padding: '20px',
           marginBottom: '16px',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
-          borderLeft: '4px solid #ff4d4f'
+          boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
         }}>
-          <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#ff4d4f', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <AlertTriangle size={16} />
-            退回原因
+          <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Activity size={16} color="#1890ff" />
+            处方状态时间线
           </h4>
-          <p style={{ color: '#666', margin: '0 0 8px 0' }}>{prescription.rejectReason}</p>
-          {auditor && (
-            <p style={{ fontSize: '12px', color: '#999', margin: 0 }}>
-              退回药师：{auditor.name} | {prescription.rejectedAt}
-            </p>
-          )}
-          {interventions.length > 0 && interventions[0].suggestion && (
-            <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #f0f0f0' }}>
-              <p style={{ fontSize: '13px', color: '#52c41a', margin: 0 }}>
-                改进建议：{interventions[0].suggestion}
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {auditor && prescription.status !== 'rejected' && (
-        <div style={{
-          backgroundColor: '#fff',
-          borderRadius: '8px',
-          padding: '16px 20px',
-          marginBottom: '16px',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
-        }}>
-          <div style={{ fontSize: '13px', color: '#999', marginBottom: '8px' }}>审核信息</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: '#f6ffed', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <User size={16} color="#52c41a" />
-            </div>
-            <div>
-              <div style={{ fontWeight: 500, color: '#333' }}>{auditor.name}</div>
-              <div style={{ fontSize: '12px', color: '#666' }}>
-                {auditor.title} | {prescription.approvedAt}
-              </div>
-            </div>
+          <div style={{ position: 'relative' }}>
+            <div style={{
+              position: 'absolute',
+              left: '15px',
+              top: '10px',
+              bottom: '10px',
+              width: '2px',
+              backgroundColor: '#e8e8e8'
+            }} />
+            {prescription.timeline.map((item, i) => {
+              const Icon = statusIconMap[item.status] || Clock
+              const statusInfo = api.statusMap[item.status] || { color: '#999' }
+              const isLast = i === prescription.timeline.length - 1
+              return (
+                <div key={i} style={{ display: 'flex', gap: '16px', marginBottom: isLast ? 0 : '20px', position: 'relative' }}>
+                  <div style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '50%',
+                    backgroundColor: `${statusInfo.color}15`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                    zIndex: 1
+                  }}>
+                    <Icon size={16} color={statusInfo.color} />
+                  </div>
+                  <div style={{ flex: 1, paddingTop: '4px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 500, color: '#333' }}>
+                        {statusLabelMap[item.status] || item.status}
+                      </span>
+                      <span style={{ fontSize: '12px', color: '#999' }}>{item.time}</span>
+                    </div>
+                    <div style={{ fontSize: '13px', color: '#666' }}>
+                      {api.getOperatorName(item.operator)}
+                    </div>
+                    {item.remark && (
+                      <div style={{ fontSize: '13px', color: '#999', marginTop: '4px' }}>
+                        {item.remark}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
           </div>
-        </div>
-      )}
-
-      {dispenser && (
-        <div style={{
-          backgroundColor: '#fff',
-          borderRadius: '8px',
-          padding: '16px 20px',
-          marginBottom: '16px',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
-        }}>
-          <div style={{ fontSize: '13px', color: '#999', marginBottom: '8px' }}>发药信息</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: '#e6f7ff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Package size={16} color="#1890ff" />
-            </div>
-            <div>
-              <div style={{ fontWeight: 500, color: '#333' }}>{dispenser.name}</div>
-              <div style={{ fontSize: '12px', color: '#666' }}>
-                {dispenser.title} | {prescription.dispensedAt}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {interventions.length > 0 && prescription.status !== 'rejected' && (
-        <div style={{
-          backgroundColor: '#fff',
-          borderRadius: '8px',
-          padding: '16px 20px',
-          marginBottom: '16px',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
-        }}>
-          <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', marginBottom: '12px' }}>干预记录</h4>
-          {interventions.map(inter => (
-            <div key={inter.id} style={{ padding: '12px', backgroundColor: '#fafafa', borderRadius: '6px', marginBottom: '8px' }}>
-              <div style={{ fontSize: '12px', color: '#999', marginBottom: '6px' }}>{inter.createdAt}</div>
-              <div style={{ fontSize: '13px', color: '#333', marginBottom: '4px' }}>原因：{inter.reason}</div>
-              {inter.suggestion && <div style={{ fontSize: '13px', color: '#52c41a' }}>建议：{inter.suggestion}</div>}
-            </div>
-          ))}
         </div>
       )}
 
@@ -710,7 +706,11 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
               gap: '6px'
             }}
           >
-            <Edit2 size={16} /> 修改处方并重新提交
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M13.1956 2.80442C13.4559 2.54408 13.7653 2.34165 14.1061 2.20821C14.4469 2.07477 14.8114 2.0127 15.1783 2.02571C15.5452 2.03872 15.9054 2.12646 16.2338 2.28402C16.5622 2.44158 16.8519 2.66628 17.0835 2.94385C17.3151 3.22141 17.483 3.54481 17.5771 3.89074C17.6712 4.23668 17.6894 4.59717 17.6305 4.94791C17.5716 5.29865 17.4376 5.63076 17.2375 5.92157L10.618 12.541C10.4808 12.6782 10.3169 12.785 10.1358 12.8542C9.95473 12.9233 9.76066 12.9536 9.56556 12.943L6.20002 12.743L5.99999 9.37748C6.00029 9.18226 6.03042 8.98802 6.09939 8.80679C6.16836 8.62556 6.27491 8.46144 6.41199 8.32436L13.0315 1.70483C13.2918 1.44448 13.6012 1.24205 13.942 1.10861C14.2828 0.975172 14.6473 0.913106 15.0142 0.926118C15.3811 0.93913 15.7413 1.02687 16.0697 1.18443C16.3981 1.34199 16.6878 1.56669 16.9194 1.84425C17.151 2.12182 17.3189 2.44522 17.413 2.79115C17.5071 3.13709 17.5253 3.49758 17.4664 3.84832Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M2 15H14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            修改处方并重新提交
           </button>
         </div>
       )}
