@@ -214,7 +214,7 @@
         }
 
         async function markMissing(orderId, itemId) {
-            if (!confirm('确认该菜品缺菜吗？将自动退菜并返还库存。')) {
+            if (!confirm('确认标记该菜品缺菜吗？将通知服务员进行退菜或换菜处理。')) {
                 return;
             }
             
@@ -224,7 +224,7 @@
                 });
                 const result = await response.json();
                 if (result.success) {
-                    showToast('已标记为缺菜并退菜');
+                    showToast('已标记缺菜，待服务员处理');
                     await loadOrders();
                 } else {
                     showToast(result.message, 'error');

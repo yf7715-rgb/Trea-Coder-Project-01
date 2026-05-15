@@ -351,7 +351,13 @@ app.get('/api/bills/:tableId', (req, res) => {
     return res.status(404).json({ success: false, message: '该桌台暂无订单' });
   }
   
-  const validItems = order.items.filter(item => item.status !== 'missing' && item.status !== 'exchanged');
+  const exchangedOutItems = order.items.filter(item => item.status === 'exchanged');
+  
+  const validItems = order.items.filter(item => 
+    item.status !== 'missing' && 
+    item.status !== 'exchanged'
+  );
+  
   const totalAmount = validItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
   const itemCount = validItems.reduce((sum, item) => sum + item.quantity, 0);
   
@@ -367,6 +373,7 @@ app.get('/api/bills/:tableId', (req, res) => {
     tableName: order.tableName,
     items: validItems,
     allItems: order.items,
+    exchangedOutItems,
     totalAmount,
     itemCount,
     canCheckout,
@@ -419,12 +426,19 @@ app.get('/api/stats', (req, res) => {
   const totalRevenue = todayOrders
     .filter(o => o.status === 'completed')
     .reduce((sum, order) => {
-      const validItems = order.items.filter(item => item.status !== 'missing');
+      const validItems = order.items.filter(item => 
+        item.status !== 'missing' && 
+        item.status !== 'exchanged'
+      );
       return sum + validItems.reduce((s, item) => s + (item.price * item.quantity), 0);
     }, 0);
   
   const pendingItems = orders.reduce((sum, order) => {
-    return sum + order.items.filter(item => item.status === 'pending' || item.status === 'preparing').length;
+    return sum + order.items.filter(item => 
+      item.status === 'pending' || 
+      item.status === 'preparing' || 
+      item.status === 'missing_pending'
+    ).length;
   }, 0);
   
   const lowStockDishes = dishes.filter(d => d.stock <= 5);

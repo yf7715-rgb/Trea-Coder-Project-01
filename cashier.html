@@ -151,13 +151,13 @@
                 `).join('')}
             ` : '';
             
-            const exchangedItems = currentBill.items.filter(item => item.status === 'exchanged');
-            const exchangedHtml = exchangedItems.length > 0 ? `
-                <h4 style="margin: 15px 0 10px; color: #17a2b8; font-size: 14px;">已换菜</h4>
-                ${exchangedItems.map(item => `
+            const exchangedOutItems = currentBill.exchangedOutItems || [];
+            const exchangedHtml = exchangedOutItems.length > 0 ? `
+                <h4 style="margin: 15px 0 10px; color: #17a2b8; font-size: 14px;">已换出(不计费)</h4>
+                ${exchangedOutItems.map(item => `
                     <div class="bill-item" style="opacity: 0.6;">
                         <span class="bill-item-name">${item.dishName} → ${item.exchangedToName} x ${item.quantity}</span>
-                        <span class="bill-item-price" style="text-decoration: line-through;">¥${item.price * item.quantity}</span>
+                        <span class="bill-item-price" style="text-decoration: line-through; color: #999;">¥${item.price * item.quantity}</span>
                     </div>
                 `).join('')}
             ` : '';
