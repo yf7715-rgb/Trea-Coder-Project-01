@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Member {
+  id           String     @id @default(cuid())
+  memberNumber String     @unique
+  name         String
+  phone        String     @unique
+  email        String?
+  gender       String
+  birthDate    DateTime?
+  avatar       String?
+  address      String?
+  emergencyContact String?
+  emergencyPhone String?
+  membershipType String
+  membershipStart DateTime
+  membershipEnd DateTime
+  status       String     @default("active")
+  totalClasses Int        @default(0)
+  usedClasses  Int        @default(0)
+  remainingClasses Int    @default(0)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  bookings     Booking[]
+  trainingRecords TrainingRecord[]
+  bodyMeasurements BodyMeasurement[]
+  payments     Payment[]
+}
+
+model Trainer {
+  id           String     @id @default(cuid())
+  name         String
+  phone        String     @unique
+  email        String?
+  avatar       String?
+  specialty    String
+  experience   Int
+  status       String     @default("active")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  schedule     Schedule[]
+  trainingRecords TrainingRecord[]
+}
+
+model Course {
+  id           String     @id @default(cuid())
+  name         String
+  description  String?
+  duration     Int
+  capacity     Int
+  type         String
+  color        String
+  status       String     @default("active")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  schedule     Schedule[]
+}
+
+model Schedule {
+  id           String     @id @default(cuid())
+  courseId     String
+  trainerId    String
+  date         DateTime
+  startTime    String
+  endTime      String
+  capacity     Int
+  bookedCount  Int        @default(0)
+  status       String     @default("scheduled")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  course       Course     @relation(fields: [courseId], references: [id])
+  trainer      Trainer    @relation(fields: [trainerId], references: [id])
+  bookings     Booking[]
+}
+
+model Booking {
+  id           String     @id @default(cuid())
+  memberId     String
+  scheduleId   String
+  status       String     @default("booked")
+  checkInTime  DateTime?
+  noShowCount  Int        @default(0)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  member       Member     @relation(fields: [memberId], references: [id])
+  schedule     Schedule   @relation(fields: [scheduleId], references: [id])
+}
+
+model TrainingRecord {
+  id           String     @id @default(cuid())
+  memberId     String
+  trainerId    String
+  date         DateTime
+  duration     Int
+  content      String
+  notes        String?
+  nextPlan     String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  member       Member     @relation(fields: [memberId], references: [id])
+  trainer      Trainer    @relation(fields: [trainerId], references: [id])
+}
+
+model BodyMeasurement {
+  id           String     @id @default(cuid())
+  memberId     String
+  date         DateTime
+  height       Float?
+  weight       Float?
+  bmi          Float?
+  bodyFat      Float?
+  muscleMass   Float?
+  waist        Float?
+  hip          Float?
+  chest        Float?
+  arm          Float?
+  thigh        Float?
+  notes        String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  member       Member     @relation(fields: [memberId], references: [id])
+}
+
+model Payment {
+  id           String     @id @default(cuid())
+  memberId     String
+  amount       Float
+  type         String
+  description  String?
+  paymentDate  DateTime   @default(now())
+  dueDate      DateTime?
+  status       String     @default("pending")
+  reminderSent Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  member       Member     @relation(fields: [memberId], references: [id])
+}
