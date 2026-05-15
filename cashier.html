@@ -28,11 +28,28 @@
                 <div class="bill-header">
                     <div class="bill-table" id="bill-table-name">桌台 A1</div>
                     <div style="font-size: 14px; color: #666; margin-top: 8px;">
-                        结账时间: <span id="bill-time"></span>
+                        下单时间: <span id="bill-order-time"></span>
                     </div>
                 </div>
+                <div id="bill-status" style="margin-bottom: 20px; padding: 12px; border-radius: 8px;">
+                </div>
                 <div id="bill-items" class="bill-items"></div>
+                <div style="margin-top: 20px; padding-top: 20px; border-top: 2px dashed #eee;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; color: #666;">
+                        <span>菜品数量</span>
+                        <span id="bill-item-count">0 份</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; color: #666;">
+                        <span>已完成</span>
+                        <span id="bill-completed-count" style="color: #28a745;">0 份</span>
+                    </div>
+                    <div id="bill-refund-row" style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; color: #dc3545;">
+                        <span>已退/换菜</span>
+                        <span id="bill-refund-count">0 份</span>
+                    </div>
+                </div>
                 <div class="bill-total" id="bill-total">总计: ¥0</div>
+                <div id="bill-message" style="margin-top: 15px; text-align: center; font-size: 14px;"></div>
                 <div style="margin-top: 24px; text-align: center;">
                     <button id="pay-btn" class="btn btn-success" style="padding: 14px 40px; font-size: 16px;">
                         确认结账
@@ -108,7 +125,19 @@
         function renderBill() {
             document.getElementById('bill-container').style.display = 'block';
             document.getElementById('bill-table-name').textContent = `桌台 ${currentBill.tableName}`;
-            document.getElementById('bill-time').textContent = new Date().toLocaleString('zh-CN');
+            document.getElementById('bill-order-time').textContent = new Date(currentBill.createdAt).toLocaleString('zh-CN');
+            
+            const statusDiv = document.getElementById('bill-status');
+            if (currentBill.canCheckout) {
+                statusDiv.style.background = '#d4edda';
+                statusDiv.style.color = '#155724';
+                statusDiv.innerHTML = '✅ 所有菜品已完成，可以结账';
+            } else {
+                statusDiv.style.background = '#fff3cd';
+                statusDiv.style.color = '#856404';
+                const pendingNames = currentBill.pendingItems.map(i => i.dishName).join('、');
+                statusDiv.innerHTML = `⚠️ 以下菜品未完成: ${pendingNames}`;
+            }
             
             const itemsHtml = currentBill.items
                 .filter(item => item.status !== 'missing' && item.status !== 'exchanged')
@@ -131,7 +160,11 @@
                     return `
                     <div class="bill-item">
                         <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-                            <span class="bill-item-name">${item.dishName} x ${item.quantity}</span>
+                            <span class="bill-item-name">
+                                ${item.dishName}
+                                ${item.exchangedFromName ? `<span style="font-size: 11px; color: #17a2b8; margin-left: 5px;">(换菜)</span>` : ''}
+                                x ${item.quantity}
+                            </span>
                             <div style="text-align: right;">
                                 <span class="bill-item-price">¥${item.price * item.quantity}</span>
                                 <div style="margin-top: 4px;">${statusLabel}</div>
@@ -142,9 +175,9 @@
             
             const missingItems = currentBill.items.filter(item => item.status === 'missing');
             const missingHtml = missingItems.length > 0 ? `
-                <h4 style="margin: 15px 0 10px; color: #dc3545; font-size: 14px;">已退菜</h4>
+                <h4 style="margin: 15px 0 10px; color: #dc3545; font-size: 14px;">💸 已退菜（不计费）</h4>
                 ${missingItems.map(item => `
-                    <div class="bill-item" style="opacity: 0.5;">
+                    <div class="bill-item" style="opacity: 0.5; background: #f8d7da20;">
                         <span class="bill-item-name">${item.dishName} x ${item.quantity}</span>
                         <span class="bill-item-price" style="text-decoration: line-through;">¥${item.price * item.quantity}</span>
                     </div>
@@ -153,9 +186,9 @@
             
             const exchangedOutItems = currentBill.exchangedOutItems || [];
             const exchangedHtml = exchangedOutItems.length > 0 ? `
-                <h4 style="margin: 15px 0 10px; color: #17a2b8; font-size: 14px;">已换出(不计费)</h4>
+                <h4 style="margin: 15px 0 10px; color: #17a2b8; font-size: 14px;">🔄 已换出(不计费)</h4>
                 ${exchangedOutItems.map(item => `
-                    <div class="bill-item" style="opacity: 0.6;">
+                    <div class="bill-item" style="opacity: 0.6; background: #d1ecf120;">
                         <span class="bill-item-name">${item.dishName} → ${item.exchangedToName} x ${item.quantity}</span>
                         <span class="bill-item-price" style="text-decoration: line-through; color: #999;">¥${item.price * item.quantity}</span>
                     </div>
@@ -165,16 +198,32 @@
             document.getElementById('bill-items').innerHTML = itemsHtml + missingHtml + exchangedHtml;
             document.getElementById('bill-total').textContent = `总计: ¥${currentBill.totalAmount}`;
             
+            const validItems = currentBill.items.filter(i => i.status !== 'missing' && i.status !== 'exchanged');
+            const completedCount = validItems.filter(i => i.status === 'ready').length;
+            document.getElementById('bill-item-count').textContent = `${validItems.length} 份`;
+            document.getElementById('bill-completed-count').textContent = `${completedCount} 份`;
+            
+            const refundCount = missingItems.length + exchangedOutItems.length;
+            if (refundCount > 0) {
+                document.getElementById('bill-refund-row').style.display = 'flex';
+                document.getElementById('bill-refund-count').textContent = `${refundCount} 份`;
+            } else {
+                document.getElementById('bill-refund-row').style.display = 'none';
+            }
+            
             const payBtn = document.getElementById('pay-btn');
+            const messageDiv = document.getElementById('bill-message');
             if (currentBill.canCheckout) {
                 payBtn.disabled = false;
                 payBtn.style.opacity = '1';
-                payBtn.textContent = '确认结账';
+                payBtn.textContent = `确认结账 (¥${currentBill.totalAmount})`;
+                messageDiv.innerHTML = '';
             } else {
                 payBtn.disabled = true;
                 payBtn.style.opacity = '0.5';
                 const pendingCount = currentBill.pendingItems.length;
                 payBtn.textContent = `有 ${pendingCount} 项未完成，无法结账`;
+                messageDiv.innerHTML = '<span style="color: #dc3545;">⚠️ 请联系后厨或服务员完成所有菜品后再结账</span>';
             }
         }
 

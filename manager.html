@@ -16,6 +16,9 @@
             </div>
         </div>
         
+        <div style="text-align: right; font-size: 12px; color: #666; margin-bottom: 10px;">
+            <span id="refresh-time">自动刷新中...</span>
+        </div>
         <div id="stats-grid" class="stats-grid">
             <div class="loading">
                 <div class="loading-spinner"></div>
@@ -101,24 +104,26 @@
 
         function renderStats() {
             const container = document.getElementById('stats-grid');
+            const now = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
             container.innerHTML = `
-                <div class="stat-card">
+                <div class="stat-card" style="border-left: 4px solid #28a745;">
                     <div class="stat-value">¥${stats.totalRevenue}</div>
-                    <div class="stat-label">今日营业额</div>
+                    <div class="stat-label">💰 今日营业额</div>
                 </div>
-                <div class="stat-card">
+                <div class="stat-card" style="border-left: 4px solid #007bff;">
                     <div class="stat-value">${stats.totalOrders}</div>
-                    <div class="stat-label">今日订单数</div>
+                    <div class="stat-label">📋 今日订单数</div>
                 </div>
-                <div class="stat-card">
+                <div class="stat-card" style="border-left: 4px solid #ffc107;">
                     <div class="stat-value">${stats.pendingItems}</div>
-                    <div class="stat-label">待制作菜品</div>
+                    <div class="stat-label">⏳ 待制作菜品</div>
                 </div>
-                <div class="stat-card">
+                <div class="stat-card" style="border-left: 4px solid #6c757d;">
                     <div class="stat-value">${stats.occupiedTables}/${stats.totalTables}</div>
-                    <div class="stat-label">桌台占用</div>
+                    <div class="stat-label">🪑 桌台占用</div>
                 </div>
             `;
+            document.getElementById('refresh-time').textContent = `最后更新: ${now}`;
         }
 
         function renderDishes() {
@@ -160,22 +165,49 @@
                 const pendingCount = order.items.filter(i => i.status === 'pending').length;
                 const preparingCount = order.items.filter(i => i.status === 'preparing').length;
                 const readyCount = order.items.filter(i => i.status === 'ready').length;
+                const missingPendingCount = order.items.filter(i => i.status === 'missing_pending').length;
+                const refundedCount = order.items.filter(i => i.status === 'missing').length;
+                const exchangedCount = order.items.filter(i => i.status === 'exchanged').length;
+                const hasUrgent = order.items.some(i => i.urgencies > 0);
+                
+                let orderStatus = '';
+                let orderColor = '#666';
+                if (order.status === 'has_issue') {
+                    orderStatus = '⚠️ 有待处理缺菜';
+                    orderColor = '#dc3545';
+                } else if (order.status === 'ready') {
+                    orderStatus = '✅ 全部完成';
+                    orderColor = '#28a745';
+                } else if (order.status === 'preparing') {
+                    orderStatus = '👨‍🍳 制作中';
+                    orderColor = '#007bff';
+                } else {
+                    orderStatus = '⏳ 等待中';
+                    orderColor = '#ffc107';
+                }
                 
                 return `
-                    <div class="order-item" style="margin-bottom: 12px;">
-                        <div class="order-item-header">
-                            <span class="order-item-name" style="font-size: 16px;">
-                                📋 ${order.tableName}
-                            </span>
+                    <div class="order-item" style="margin-bottom: 16px; border: 2px solid ${hasUrgent ? '#dc3545' : '#e9ecef'};">
+                        <div class="order-item-header" style="align-items: center;">
+                            <div>
+                                <span class="order-item-name" style="font-size: 16px;">
+                                    📋 ${order.tableName}
+                                    ${hasUrgent ? '<span style="background:#dc3545;color:white;padding:2px 8px;border-radius:10px;font-size:11px;">🔥 有催菜</span>' : ''}
+                                </span>
+                                <div style="font-size: 12px; color: ${orderColor}; margin-top: 4px;">${orderStatus}</div>
+                            </div>
                             <span class="order-item-price" style="font-size: 12px;">
                                 ${new Date(order.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}
                             </span>
                         </div>
-                        <div style="display: flex; gap: 15px; font-size: 12px; color: #666;">
-                            <span>⏳ 等待: ${pendingCount}</span>
-                            <span>👨‍🍳 制作: ${preparingCount}</span>
-                            <span>✅ 完成: ${readyCount}</span>
-                            <span>📦 总计: ${order.items.length}</span>
+                        <div style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #666; padding-top: 8px; border-top: 1px dashed #eee;">
+                            <span style="color: #ffc107;">⏳ 等待: ${pendingCount}</span>
+                            <span style="color: #007bff;">👨‍🍳 制作: ${preparingCount}</span>
+                            <span style="color: #28a745;">✅ 完成: ${readyCount}</span>
+                            ${missingPendingCount > 0 ? `<span style="color: #dc3545;">⚠️ 待处理缺菜: ${missingPendingCount}</span>` : ''}
+                            ${refundedCount > 0 ? `<span style="color: #dc3545;">💸 已退菜: ${refundedCount}</span>` : ''}
+                            ${exchangedCount > 0 ? `<span style="color: #17a2b8;">🔄 已换菜: ${exchangedCount}</span>` : ''}
+                            <span style="color: #666;">📦 总计: ${order.items.length}</span>
                         </div>
                     </div>
                 `;

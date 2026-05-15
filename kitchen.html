@@ -108,45 +108,45 @@
         function renderOrderItem(orderId, item) {
             if (item.status === 'missing') {
                 return `
-                    <div class="kitchen-item" style="opacity: 0.5;">
+                    <div class="kitchen-item" style="opacity: 0.6; background: #f8d7da30;">
                         <div class="kitchen-item-header">
                             <span class="kitchen-item-name">${item.dishName}</span>
-                            <span class="kitchen-item-quantity">x${item.quantity}</span>
+                            <span class="kitchen-item-quantity"><s>x${item.quantity}</s></span>
                         </div>
-                        <div style="text-align: center; color: #dc3545; font-weight: 600;">✓ 已退菜</div>
+                        <div style="text-align: center; color: #dc3545; font-weight: 600;">💸 已退菜</div>
                     </div>
                 `;
             }
 
             if (item.status === 'exchanged') {
                 return `
-                    <div class="kitchen-item" style="background: #d1ecf1;">
+                    <div class="kitchen-item" style="background: #d1ecf150; opacity: 0.8;">
                         <div class="kitchen-item-header">
                             <span class="kitchen-item-name">${item.dishName}</span>
-                            <span class="kitchen-item-quantity">x${item.quantity}</span>
+                            <span class="kitchen-item-quantity"><s>x${item.quantity}</s></span>
                         </div>
-                        <div style="text-align: center; color: #0c5460; font-weight: 600;">✓ 已换为: ${item.exchangedToName}</div>
+                        <div style="text-align: center; color: #0c5460; font-weight: 600;">🔄 已换为: ${item.exchangedToName}</div>
                     </div>
                 `;
             }
 
             if (item.status === 'missing_pending') {
                 return `
-                    <div class="kitchen-item" style="background: #fff3cd; border: 2px solid #ffc107;">
+                    <div class="kitchen-item" style="background: #fff3cd; border: 3px solid #dc3545; animation: pulse 1s infinite alternate;">
                         <div class="kitchen-item-header">
-                            <span class="kitchen-item-name">${item.dishName}</span>
+                            <span class="kitchen-item-name" style="color: #dc3545;">⚠️ ${item.dishName}</span>
                             <span class="kitchen-item-quantity">x${item.quantity}</span>
                         </div>
-                        <div style="text-align: center; color: #856404; font-weight: 600;">⏳ 待服务员处理</div>
+                        <div style="text-align: center; color: #dc3545; font-weight: 700; font-size: 14px;">🚨 报告缺菜，待处理</div>
                     </div>
                 `;
             }
 
             if (item.status === 'ready') {
                 return `
-                    <div class="kitchen-item" style="background: #d4edda;">
+                    <div class="kitchen-item" style="background: #d4edda; border-left: 4px solid #28a745;">
                         <div class="kitchen-item-header">
-                            <span class="kitchen-item-name">${item.dishName}</span>
+                            <span class="kitchen-item-name">✅ ${item.dishName}</span>
                             <span class="kitchen-item-quantity">x${item.quantity}</span>
                         </div>
                         <div style="text-align: center; color: #155724; font-weight: 600;">✓ 已出餐</div>
@@ -154,25 +154,33 @@
                 `;
             }
 
+            const urgencyStyle = item.urgencies > 0 ? `box-shadow: 0 0 15px rgba(220, 53, 69, 0.5); border: 2px solid #dc3545;` : '';
+            const urgencyBadge = item.urgencies > 0 ? `
+                <span style="display: block; text-align: center; margin-bottom: 10px;">
+                    <span style="background: #dc3545; color: white; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; animation: pulse 0.5s infinite alternate;">
+                        🔥 客户已催 ${item.urgencies} 次，请优先制作！
+                    </span>
+                </span>` : '';
+
             return `
-                <div class="kitchen-item">
+                <div class="kitchen-item" style="${urgencyStyle}">
                     <div class="kitchen-item-header">
                         <span class="kitchen-item-name">
-                            ${item.dishName}
-                            ${item.exchangedFromName ? `<span style="font-size: 12px; color: #17a2b8; margin-left: 8px;">(换菜)</span>` : ''}
-                            ${item.urgencies > 0 ? `<span class="urge-badge">已催${item.urgencies}次</span>` : ''}
+                            ${item.status === 'preparing' ? '👨‍🍳' : '⏳'} ${item.dishName}
+                            ${item.exchangedFromName ? `<span style="font-size: 12px; color: #17a2b8; margin-left: 8px; background: #d1ecf1; padding: 2px 8px; border-radius: 10px;">(由${item.exchangedFromName}换)</span>` : ''}
                         </span>
                         <span class="kitchen-item-quantity">x${item.quantity}</span>
                     </div>
+                    ${urgencyBadge}
                     <div class="kitchen-item-actions">
                         ${item.status === 'pending' ? `
-                            <button class="kitchen-btn accept" onclick="acceptItem(${orderId}, ${item.id})">接单</button>
+                            <button class="kitchen-btn accept" onclick="acceptItem(${orderId}, ${item.id})">接单制作</button>
                         ` : ''}
                         ${item.status === 'preparing' ? `
-                            <button class="kitchen-btn complete" onclick="completeItem(${orderId}, ${item.id})">出餐</button>
+                            <button class="kitchen-btn complete" onclick="completeItem(${orderId}, ${item.id})">✓ 完成出餐</button>
                         ` : ''}
                         ${item.status !== 'ready' ? `
-                            <button class="kitchen-btn missing" onclick="markMissing(${orderId}, ${item.id})">缺菜</button>
+                            <button class="kitchen-btn missing" onclick="markMissing(${orderId}, ${item.id})">⚠️ 缺菜</button>
                         ` : ''}
                     </div>
                 </div>

@@ -25,7 +25,11 @@
             </div>
             
             <div class="panel order-panel">
-                <h2>当前订单</h2>
+                <h2>当前订单 <span id="order-status-badge" style="font-size: 12px; padding: 4px 12px; border-radius: 20px; background: #e9ecef; color: #666;"></span></h2>
+                <div id="order-info" style="margin-bottom: 15px; padding: 10px; background: #f8f9fa; border-radius: 8px; display: none;">
+                    <div style="font-size: 13px; color: #666;">桌台: <span id="order-table-name" style="font-weight: bold; color: #333;"></span></div>
+                    <div style="font-size: 13px; color: #666;">下单时间: <span id="order-time" style="color: #333;"></span></div>
+                </div>
                 <div id="order-items" class="order-items">
                     <div class="empty-state">
                         <div class="icon">🍽️</div>
@@ -36,6 +40,9 @@
                     <div class="summary-row">
                         <span>菜品数量</span>
                         <span id="item-count">0</span>
+                    </div>
+                    <div id="refund-info" style="display: none; font-size: 13px; color: #dc3545; padding: 8px; background: #fff5f5; border-radius: 6px; margin: 8px 0;">
+                        <span id="refund-count"></span>
                     </div>
                     <div class="summary-row total">
                         <span>合计</span>
@@ -279,6 +286,43 @@
         function renderOrder() {
             const itemsContainer = document.getElementById('order-items');
             const summaryContainer = document.getElementById('order-summary');
+            const orderInfo = document.getElementById('order-info');
+            const statusBadge = document.getElementById('order-status-badge');
+            
+            if (currentOrder) {
+                orderInfo.style.display = 'block';
+                document.getElementById('order-table-name').textContent = currentOrder.tableName;
+                document.getElementById('order-time').textContent = new Date(currentOrder.createdAt).toLocaleString('zh-CN');
+                
+                let orderStatusText, orderStatusColor;
+                switch(currentOrder.status) {
+                    case 'ready':
+                        orderStatusText = '全部就绪';
+                        orderStatusColor = '#28a745';
+                        break;
+                    case 'preparing':
+                        orderStatusText = '制作中';
+                        orderStatusColor = '#007bff';
+                        break;
+                    case 'has_issue':
+                        orderStatusText = '有待处理';
+                        orderStatusColor = '#dc3545';
+                        break;
+                    case 'completed':
+                        orderStatusText = '已完成';
+                        orderStatusColor = '#6c757d';
+                        break;
+                    default:
+                        orderStatusText = '等待中';
+                        orderStatusColor = '#ffc107';
+                }
+                statusBadge.textContent = orderStatusText;
+                statusBadge.style.background = orderStatusColor + '20';
+                statusBadge.style.color = orderStatusColor;
+            } else {
+                orderInfo.style.display = 'none';
+                statusBadge.textContent = '';
+            }
             
             if (cartItems.length === 0 && (!currentOrder || currentOrder.items.length === 0)) {
                 itemsContainer.innerHTML = `
@@ -293,40 +337,58 @@
             }
 
             let itemsHtml = '';
-            const totalAmount = cartItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            let validItems = cartItems.map(i => i);
+            let missingCount = 0;
+            let exchangedCount = 0;
             
             if (currentOrder && currentOrder.items.length > 0) {
                 itemsHtml += '<h4 style="margin-bottom: 10px; color: #666;">已下单菜品</h4>';
+                validItems = currentOrder.items.filter(i => i.status !== 'missing' && i.status !== 'exchanged');
+                missingCount = currentOrder.items.filter(i => i.status === 'missing').length;
+                exchangedCount = currentOrder.items.filter(i => i.status === 'exchanged').length;
+                
                 currentOrder.items.forEach(item => {
                     let statusClass, statusText, actionHtml = '';
+                    let itemBg = '';
+                    let urgencyBadge = '';
                     
                     switch(item.status) {
                         case 'ready':
                             statusClass = 'ready';
-                            statusText = '已出餐';
+                            statusText = '✅ 已出餐';
+                            itemBg = 'background: #d4edda20;';
                             break;
                         case 'preparing':
                             statusClass = 'preparing';
-                            statusText = '制作中';
+                            statusText = '👨‍🍳 制作中';
                             actionHtml = `<button class="urge-btn" onclick="urgeItem(${item.id})">催菜</button>`;
+                            if (item.urgencies > 0) {
+                                urgencyBadge = `<span class="urge-badge" style="animation: pulse 0.5s infinite alternate;">🔥 已催${item.urgencies}次</span>`;
+                            }
                             break;
                         case 'pending':
                             statusClass = 'pending';
-                            statusText = '等待中';
+                            statusText = '⏳ 等待中';
                             actionHtml = `<button class="urge-btn" onclick="urgeItem(${item.id})">催菜</button>`;
+                            if (item.urgencies > 0) {
+                                urgencyBadge = `<span class="urge-badge" style="animation: pulse 0.5s infinite alternate;">🔥 已催${item.urgencies}次</span>`;
+                            }
                             break;
                         case 'missing_pending':
                             statusClass = 'preparing';
                             statusText = '⚠️ 待处理缺菜';
-                            actionHtml = `<button class="urge-btn" style="background: #dc3545;" onclick="openHandleMissing(${item.id})">处理</button>`;
+                            itemBg = 'background: #fff3cd;';
+                            actionHtml = `<button class="urge-btn" style="background: #dc3545;" onclick="openHandleMissing(${item.id})">立即处理</button>`;
                             break;
                         case 'missing':
                             statusClass = 'pending';
-                            statusText = '已退菜';
+                            statusText = '💸 已退菜';
+                            itemBg = 'background: #f8d7da30; opacity: 0.7;';
                             break;
                         case 'exchanged':
                             statusClass = 'pending';
-                            statusText = `已换为 ${item.exchangedToName}`;
+                            statusText = `🔄 已换为 ${item.exchangedToName}`;
+                            itemBg = 'background: #d1ecf130; opacity: 0.8;';
                             break;
                         default:
                             statusClass = 'pending';
@@ -336,15 +398,16 @@
                     itemsHtml += `
                         <div class="order-item" style="border-left: 4px solid ${
                             item.status === 'missing_pending' ? '#dc3545' : 
-                            item.status === 'exchanged' ? '#17a2b8' : 'transparent'
-                        };">
+                            item.status === 'exchanged' ? '#17a2b8' : 
+                            item.status === 'missing' ? '#f8d7da' : 'transparent'
+                        }; ${itemBg}">
                             <div class="order-item-header">
                                 <span class="order-item-name">
                                     ${item.dishName}
                                     ${item.exchangedFromName ? `<span style="font-size: 12px; color: #17a2b8; margin-left: 8px;">(由${item.exchangedFromName}更换)</span>` : ''}
-                                    ${item.urgencies > 0 ? `<span class="urge-badge">已催${item.urgencies}次</span>` : ''}
+                                    ${urgencyBadge}
                                 </span>
-                                <span class="order-item-price">¥${item.price * item.quantity}</span>
+                                <span class="order-item-price">${item.status === 'missing' || item.status === 'exchanged' ? '<s>' : ''}¥${item.price * item.quantity}${item.status === 'missing' || item.status === 'exchanged' ? '</s>' : ''}</span>
                             </div>
                             <div class="order-item-controls">
                                 <span>x${item.quantity}</span>
@@ -380,13 +443,28 @@
 
             itemsContainer.innerHTML = itemsHtml;
             
-            if (cartItems.length > 0) {
+            const validTotal = validItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const validCount = validItems.reduce((sum, item) => sum + item.quantity, 0);
+            
+            if (cartItems.length > 0 || (currentOrder && currentOrder.items.length > 0)) {
                 summaryContainer.style.display = 'block';
-                document.getElementById('item-count').textContent = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-                document.getElementById('total-price').textContent = `¥${totalAmount}`;
-                document.getElementById('submit-order-btn').style.display = 'block';
+                document.getElementById('item-count').textContent = cartItems.length > 0 ? cartItems.reduce((sum, item) => sum + item.quantity, 0) : validCount;
+                document.getElementById('total-price').textContent = `¥${cartItems.length > 0 ? totalAmount : validTotal}`;
+                
+                const refundInfo = document.getElementById('refund-info');
+                if (missingCount > 0 || exchangedCount > 0) {
+                    let infoText = '';
+                    if (missingCount > 0) infoText += `💸 已退 ${missingCount} 项`;
+                    if (exchangedCount > 0) infoText += ` 🔄 已换 ${exchangedCount} 项`;
+                    document.getElementById('refund-count').textContent = infoText;
+                    refundInfo.style.display = 'block';
+                } else {
+                    refundInfo.style.display = 'none';
+                }
+                
+                document.getElementById('submit-order-btn').style.display = cartItems.length > 0 ? 'block' : 'none';
             } else {
-                document.getElementById('submit-order-btn').style.display = 'none';
+                summaryContainer.style.display = 'none';
             }
             
             if (currentOrder && currentOrder.items.length > 0) {
