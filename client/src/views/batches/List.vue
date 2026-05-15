@@ -28,58 +28,80 @@
     </div>
     
     <div class="table-container">
-      <el-table :data="tableData" v-loading="loading" style="width: 100%">
-        <el-table-column prop="vaccine_name" label="疫苗名称" />
-        <el-table-column prop="batch_no" label="批次号" width="160" />
-        <el-table-column prop="manufacture_date" label="生产日期" width="120" align="center" />
-        <el-table-column prop="expiry_date" label="有效期至" width="120" align="center">
-          <template #default="{ row }">
-            <span :style="{ color: row.expiry_status === 'critical' ? '#f56c6c' : row.expiry_status === 'warning' ? '#e6a23c' : '' }">
-              {{ row.expiry_date }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="total_quantity" label="总数量" width="100" align="center" />
-        <el-table-column prop="reserved_quantity" label="已预约" width="100" align="center" />
-        <el-table-column prop="used_quantity" label="已使用" width="100" align="center" />
-        <el-table-column prop="available_quantity" label="可用库存" width="100" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.available_quantity === 0 ? 'danger' : 'success'" size="small">
-              {{ row.available_quantity }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="效期状态" width="100" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.expiry_status === 'normal' ? 'success' : row.expiry_status === 'warning' ? 'warning' : 'danger'" size="small">
-              {{ row.expiry_status === 'normal' ? '正常' : row.expiry_status === 'warning' ? '近效期' : '已过期' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="220" align="center">
-          <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="goToDetail(row.id)">详情</el-button>
-            <el-button link type="success" size="small" @click="handleInoculate(row)">接种</el-button>
-            <el-button link type="danger" size="small" @click="handleDamage(row)">报损</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <el-alert
+        v-if="error"
+        :title="error.title"
+        :type="error.type"
+        :description="error.desc"
+        show-icon
+        :closable="false"
+        style="margin-bottom: 20px"
+      >
+        <el-button link type="primary" size="small" @click="fetchList" style="margin-left: 10px">重试</el-button>
+      </el-alert>
       
-      <el-pagination
-        v-model:current-page="pagination.page"
-        v-model:page-size="pagination.pageSize"
-        :total="pagination.total"
-        :page-sizes="[10, 20, 50, 100]"
-        layout="total, sizes, prev, pager, next, jumper"
-        @current-change="fetchList"
-        @size-change="fetchList"
-        style="margin-top: 20px; justify-content: flex-end"
-      />
-      
-      <div v-if="tableData.length === 0 && !loading" class="empty-state">
-        <el-icon><Box /></el-icon>
-        <p>暂无批次数据</p>
-      </div>
+      <template v-if="!error">
+        <el-table :data="tableData" v-loading="loading" style="width: 100%">
+          <el-table-column prop="vaccine_name" label="疫苗名称" />
+          <el-table-column prop="batch_no" label="批次号" width="160" />
+          <el-table-column prop="manufacture_date" label="生产日期" width="120" align="center" />
+          <el-table-column prop="expiry_date" label="有效期至" width="120" align="center">
+            <template #default="{ row }">
+              <span :style="{ color: row.expiry_status === 'critical' ? '#f56c6c' : row.expiry_status === 'warning' ? '#e6a23c' : '' }">
+                {{ row.expiry_date }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="total_quantity" label="总数量" width="100" align="center" />
+          <el-table-column prop="reserved_quantity" label="已预约" width="100" align="center" />
+          <el-table-column prop="used_quantity" label="已使用" width="100" align="center" />
+          <el-table-column prop="available_quantity" label="可用库存" width="100" align="center">
+            <template #default="{ row }">
+              <el-tag :type="row.available_quantity === 0 ? 'danger' : 'success'" size="small">
+                {{ row.available_quantity }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="效期状态" width="100" align="center">
+            <template #default="{ row }">
+              <el-tag :type="row.expiry_status === 'normal' ? 'success' : row.expiry_status === 'warning' ? 'warning' : 'danger'" size="small">
+                {{ row.expiry_status === 'normal' ? '正常' : row.expiry_status === 'warning' ? '近效期' : '已过期' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="220" align="center">
+            <template #default="{ row }">
+              <el-button link type="primary" size="small" @click="goToDetail(row.id)">详情</el-button>
+              <el-button link type="success" size="small" @click="handleInoculate(row)">接种</el-button>
+              <el-button link type="danger" size="small" @click="handleDamage(row)">报损</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        
+        <el-pagination
+          v-if="tableData.length > 0"
+          v-model:current-page="pagination.page"
+          v-model:page-size="pagination.pageSize"
+          :total="pagination.total"
+          :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="fetchList"
+          @size-change="fetchList"
+          style="margin-top: 20px; justify-content: flex-end"
+        />
+        
+        <EmptyState
+          v-if="tableData.length === 0 && !loading"
+          type="batch"
+          text="暂无批次数据"
+          description="您可以点击上方按钮进行疫苗入库"
+        >
+          <el-button type="primary" size="small" @click="handleAdd" style="margin-top: 16px">
+            <el-icon><Plus /></el-icon>
+            疫苗入库
+          </el-button>
+        </EmptyState>
+      </template>
     </div>
     
     <el-dialog v-model="dialogVisible" title="疫苗入库" width="600px">
@@ -187,8 +209,9 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Plus, Box } from '@element-plus/icons-vue'
+import { Plus } from '@element-plus/icons-vue'
 import { batchApi, vaccineApi, inoculationApi, damageApi } from '../../api'
+import EmptyState from '../../components/EmptyState.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -197,6 +220,7 @@ const submitLoading = ref(false)
 const dialogVisible = ref(false)
 const inoculateDialogVisible = ref(false)
 const damageDialogVisible = ref(false)
+const error = ref(null)
 
 const vaccineList = ref([])
 const currentBatch = ref(null)
@@ -252,6 +276,7 @@ const fetchVaccineList = async () => {
 
 const fetchList = async () => {
   loading.value = true
+  error.value = null
   try {
     const params = {
       page: pagination.page,
@@ -263,8 +288,13 @@ const fetchList = async () => {
     const res = await batchApi.getAll(params)
     tableData.value = res.data.list
     pagination.total = res.data.total
-  } catch (error) {
-    ElMessage.error('获取数据失败')
+  } catch (err) {
+    const status = err.response?.status
+    if (status === 403) {
+      error.value = { title: '访问受限', type: 'warning', desc: '您没有权限查看批次数据，请联系管理员' }
+    } else {
+      error.value = { title: '获取数据失败', type: 'error', desc: err.response?.data?.error || '服务器繁忙，请稍后重试' }
+    }
   } finally {
     loading.value = false
   }

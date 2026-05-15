@@ -28,45 +28,70 @@
     </div>
     
     <div class="table-container">
-      <el-table :data="tableData" v-loading="loading" style="width: 100%">
-        <el-table-column prop="appointment_no" label="预约单号" width="160" />
-        <el-table-column prop="patient_name" label="患者姓名" width="120" />
-        <el-table-column prop="patient_phone" label="联系电话" width="130" />
-        <el-table-column prop="vaccine_name" label="疫苗名称" />
-        <el-table-column prop="batch_no" label="批次号" width="140" />
-        <el-table-column prop="appointment_date" label="预约日期" width="120" align="center" />
-        <el-table-column prop="appointment_time" label="预约时间" width="100" align="center" />
-        <el-table-column prop="creator_name" label="创建人" width="100" align="center" />
-        <el-table-column prop="status" label="状态" width="100" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 'pending' ? 'warning' : row.status === 'completed' ? 'success' : 'danger'" size="small">
-              {{ row.status === 'pending' ? '待接种' : row.status === 'completed' ? '已完成' : '已取消' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="150" align="center">
-          <template #default="{ row }">
-            <el-button link type="success" size="small" v-if="row.status === 'pending'" @click="handleComplete(row)">完成接种</el-button>
-            <el-button link type="danger" size="small" v-if="row.status === 'pending'" @click="handleCancel(row)">取消预约</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <el-alert
+        v-if="error"
+        :title="error.title"
+        :type="error.type"
+        :description="error.desc"
+        show-icon
+        :closable="false"
+        style="margin-bottom: 20px"
+      >
+        <template #default>
+          <span>{{ error.desc }}</span>
+          <el-button link type="primary" size="small" @click="fetchList" style="margin-left: 10px">重试</el-button>
+        </template>
+      </el-alert>
       
-      <el-pagination
-        v-model:current-page="pagination.page"
-        v-model:page-size="pagination.pageSize"
-        :total="pagination.total"
-        :page-sizes="[10, 20, 50, 100]"
-        layout="total, sizes, prev, pager, next, jumper"
-        @current-change="fetchList"
-        @size-change="fetchList"
-        style="margin-top: 20px; justify-content: flex-end"
-      />
-      
-      <div v-if="tableData.length === 0 && !loading" class="empty-state">
-        <el-icon><Document /></el-icon>
-        <p>暂无预约数据</p>
-      </div>
+      <template v-if="!error">
+        <el-table :data="tableData" v-loading="loading" style="width: 100%">
+          <el-table-column prop="appointment_no" label="预约单号" width="160" />
+          <el-table-column prop="patient_name" label="患者姓名" width="120" />
+          <el-table-column prop="patient_phone" label="联系电话" width="130" />
+          <el-table-column prop="vaccine_name" label="疫苗名称" />
+          <el-table-column prop="batch_no" label="批次号" width="140" />
+          <el-table-column prop="appointment_date" label="预约日期" width="120" align="center" />
+          <el-table-column prop="appointment_time" label="预约时间" width="100" align="center" />
+          <el-table-column prop="creator_name" label="创建人" width="100" align="center" />
+          <el-table-column prop="status" label="状态" width="100" align="center">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 'pending' ? 'warning' : row.status === 'completed' ? 'success' : 'danger'" size="small">
+                {{ row.status === 'pending' ? '待接种' : row.status === 'completed' ? '已完成' : '已取消' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="150" align="center">
+            <template #default="{ row }">
+              <el-button link type="success" size="small" v-if="row.status === 'pending'" @click="handleComplete(row)">完成接种</el-button>
+              <el-button link type="danger" size="small" v-if="row.status === 'pending'" @click="handleCancel(row)">取消预约</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        
+        <el-pagination
+          v-if="tableData.length > 0"
+          v-model:current-page="pagination.page"
+          v-model:page-size="pagination.pageSize"
+          :total="pagination.total"
+          :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="fetchList"
+          @size-change="fetchList"
+          style="margin-top: 20px; justify-content: flex-end"
+        />
+        
+        <EmptyState
+          v-if="tableData.length === 0 && !loading"
+          type="appointment"
+          text="暂无预约数据"
+          description="您可以点击上方按钮创建新的预约"
+        >
+          <el-button type="primary" size="small" @click="handleAdd" style="margin-top: 16px">
+            <el-icon><Plus /></el-icon>
+            新增预约
+          </el-button>
+        </EmptyState>
+      </template>
     </div>
     
     <el-dialog v-model="dialogVisible" title="新增预约" width="600px">
@@ -142,13 +167,15 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Document } from '@element-plus/icons-vue'
+import { Plus } from '@element-plus/icons-vue'
 import { appointmentApi, vaccineApi, inoculationApi } from '../../api'
+import EmptyState from '../../components/EmptyState.vue'
 
 const loading = ref(false)
 const submitLoading = ref(false)
 const dialogVisible = ref(false)
 const completeDialogVisible = ref(false)
+const error = ref(null)
 
 const vaccineList = ref([])
 const currentAppointment = ref(null)
@@ -197,6 +224,7 @@ const fetchVaccineList = async () => {
 
 const fetchList = async () => {
   loading.value = true
+  error.value = null
   try {
     const params = {
       page: pagination.page,
@@ -208,8 +236,13 @@ const fetchList = async () => {
     const res = await appointmentApi.getAll(params)
     tableData.value = res.data.list
     pagination.total = res.data.total
-  } catch (error) {
-    ElMessage.error('获取数据失败')
+  } catch (err) {
+    const status = err.response?.status
+    if (status === 403) {
+      error.value = { title: '访问受限', type: 'warning', desc: '您没有权限查看预约数据，请联系管理员' }
+    } else {
+      error.value = { title: '获取数据失败', type: 'error', desc: err.response?.data?.error || '服务器繁忙，请稍后重试' }
+    }
   } finally {
     loading.value = false
   }

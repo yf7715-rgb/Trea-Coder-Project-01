@@ -1,12 +1,42 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useUserStore } from '../stores/user'
 
+const ROUTE_PERMISSIONS = {
+  '/dashboard': 'dashboard',
+  '/vaccines': 'vaccines',
+  '/batches': 'batches',
+  '/appointments': 'appointments',
+  '/inoculations': 'inoculations',
+  '/damages': 'damages',
+  '/transfers': 'transfers',
+  '/cold-chain': 'cold-chain'
+}
+
+const ROLE_PERMISSIONS = {
+  nurse: ['dashboard', 'vaccines', 'batches', 'appointments', 'inoculations'],
+  keeper: ['dashboard', 'vaccines', 'batches', 'damages', 'cold-chain'],
+  director: ['dashboard', 'vaccines', 'batches', 'appointments', 'inoculations', 'damages', 'transfers', 'cold-chain'],
+  service: ['dashboard', 'vaccines', 'batches', 'appointments']
+}
+
+function hasPermission(role, path) {
+  const module = ROUTE_PERMISSIONS[path]
+  if (!module) return true
+  return ROLE_PERMISSIONS[role]?.includes(module) ?? false
+}
+
 const routes = [
   {
     path: '/login',
     name: 'Login',
     component: () => import('../views/Login.vue'),
     meta: { requiresGuest: true }
+  },
+  {
+    path: '/forbidden',
+    name: 'Forbidden',
+    component: () => import('../views/Forbidden.vue'),
+    meta: { requiresAuth: true }
   },
   {
     path: '/',
@@ -76,6 +106,8 @@ router.beforeEach((to, from, next) => {
     next('/login')
   } else if (to.meta.requiresGuest && userStore.isLoggedIn) {
     next('/')
+  } else if (to.meta.requiresAuth && !hasPermission(userStore.userRole, to.path)) {
+    next('/forbidden')
   } else {
     next()
   }

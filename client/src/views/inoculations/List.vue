@@ -20,37 +20,54 @@
     </div>
     
     <div class="table-container">
-      <el-table :data="tableData" v-loading="loading" style="width: 100%">
-        <el-table-column prop="patient_name" label="患者姓名" width="120" />
-        <el-table-column prop="patient_phone" label="联系电话" width="130" />
-        <el-table-column prop="vaccine_name" label="疫苗名称" />
-        <el-table-column prop="batch_no" label="批次号" width="140" />
-        <el-table-column prop="inoculation_site" label="接种部位" width="100" align="center" />
-        <el-table-column prop="nurse_name" label="接种护士" width="100" align="center" />
-        <el-table-column prop="inoculation_date" label="接种时间" width="160" align="center" />
-        <el-table-column prop="appointment_no" label="关联预约" width="140">
-          <template #default="{ row }">
-            <el-tag v-if="row.appointment_no" type="info" size="small">{{ row.appointment_no }}</el-tag>
-            <span v-else class="text-gray">-</span>
-          </template>
-        </el-table-column>
-      </el-table>
+      <el-alert
+        v-if="error"
+        :title="error.title"
+        :type="error.type"
+        :description="error.desc"
+        show-icon
+        :closable="false"
+        style="margin-bottom: 20px"
+      >
+        <el-button link type="primary" size="small" @click="fetchList" style="margin-left: 10px">重试</el-button>
+      </el-alert>
       
-      <el-pagination
-        v-model:current-page="pagination.page"
-        v-model:page-size="pagination.pageSize"
-        :total="pagination.total"
-        :page-sizes="[10, 20, 50, 100]"
-        layout="total, sizes, prev, pager, next, jumper"
-        @current-change="fetchList"
-        @size-change="fetchList"
-        style="margin-top: 20px; justify-content: flex-end"
-      />
-      
-      <div v-if="tableData.length === 0 && !loading" class="empty-state">
-        <el-icon><Document /></el-icon>
-        <p>暂无接种记录</p>
-      </div>
+      <template v-if="!error">
+        <el-table :data="tableData" v-loading="loading" style="width: 100%">
+          <el-table-column prop="patient_name" label="患者姓名" width="120" />
+          <el-table-column prop="patient_phone" label="联系电话" width="130" />
+          <el-table-column prop="vaccine_name" label="疫苗名称" />
+          <el-table-column prop="batch_no" label="批次号" width="140" />
+          <el-table-column prop="inoculation_site" label="接种部位" width="100" align="center" />
+          <el-table-column prop="nurse_name" label="接种护士" width="100" align="center" />
+          <el-table-column prop="inoculation_date" label="接种时间" width="160" align="center" />
+          <el-table-column prop="appointment_no" label="关联预约" width="140">
+            <template #default="{ row }">
+              <el-tag v-if="row.appointment_no" type="info" size="small">{{ row.appointment_no }}</el-tag>
+              <span v-else class="text-gray">-</span>
+            </template>
+          </el-table-column>
+        </el-table>
+        
+        <el-pagination
+          v-if="tableData.length > 0"
+          v-model:current-page="pagination.page"
+          v-model:page-size="pagination.pageSize"
+          :total="pagination.total"
+          :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next, jumper"
+          @current-change="fetchList"
+          @size-change="fetchList"
+          style="margin-top: 20px; justify-content: flex-end"
+        />
+        
+        <EmptyState
+          v-if="tableData.length === 0 && !loading"
+          type="inoculation"
+          text="暂无接种记录"
+          description="完成接种后将显示记录"
+        />
+      </template>
     </div>
   </div>
 </template>
@@ -58,10 +75,11 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Document } from '@element-plus/icons-vue'
 import { inoculationApi } from '../../api'
+import EmptyState from '../../components/EmptyState.vue'
 
 const loading = ref(false)
+const error = ref(null)
 
 const searchForm = reactive({
   start_date: '',
@@ -78,6 +96,7 @@ const tableData = ref([])
 
 const fetchList = async () => {
   loading.value = true
+  error.value = null
   try {
     const params = {
       page: pagination.page,
@@ -89,8 +108,13 @@ const fetchList = async () => {
     const res = await inoculationApi.getAll(params)
     tableData.value = res.data.list
     pagination.total = res.data.total
-  } catch (error) {
-    ElMessage.error('获取数据失败')
+  } catch (err) {
+    const status = err.response?.status
+    if (status === 403) {
+      error.value = { title: '访问受限', type: 'warning', desc: '您没有权限查看接种记录，请联系管理员' }
+    } else {
+      error.value = { title: '获取数据失败', type: 'error', desc: err.response?.data?.error || '服务器繁忙，请稍后重试' }
+    }
   } finally {
     loading.value = false
   }
