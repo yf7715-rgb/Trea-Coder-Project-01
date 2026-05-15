@@ -332,13 +332,28 @@ export class LibraryService {
   getOverdueRecords() {
     const today = dayjs().format('YYYY-MM-DD');
     return this.db.prepare(`
-      SELECT borrow_records.*, books.title as book_title, readers.name as reader_name, readers.phone
+      SELECT borrow_records.*, books.title as book_title, readers.name as reader_name, readers.phone, readers.email
       FROM borrow_records
       LEFT JOIN books ON borrow_records.book_id = books.id
       LEFT JOIN readers ON borrow_records.reader_id = readers.id
       WHERE borrow_records.status = 'borrowed' AND borrow_records.due_date < ?
       ORDER BY borrow_records.due_date ASC
     `).all(today);
+  }
+
+  getOverdueReminders(borrowId: number) {
+    return this.db.prepare(`
+      SELECT * FROM overdue_reminders WHERE borrow_id = ? ORDER BY reminder_date DESC
+    `).all(borrowId);
+  }
+
+  addOverdueReminder(borrowId: number, reminderType: string, note?: string) {
+    const stmt = this.db.prepare(`
+      INSERT INTO overdue_reminders (borrow_id, reminder_type, note)
+      VALUES (?, ?, ?)
+    `);
+    const result = stmt.run(borrowId, reminderType, note || null);
+    return result.lastInsertRowid;
   }
 
   getDamageRecords(page: number = 1, pageSize: number = 20, status?: string) {
@@ -414,6 +429,56 @@ export class LibraryService {
       activity.cover_url || null
     );
     return result.lastInsertRowid;
+  }
+
+  updateActivity(id: number, updates: Partial<Activity>) {
+    const setClauses: string[] = [];
+    const params: any[] = [];
+
+    const fields = ['title', 'description', 'activity_date', 'location', 'max_participants', 'status', 'cover_url'];
+    for (const field of fields) {
+      if (field in updates) {
+        setClauses.push(`${field} = ?`);
+        params.push((updates as any)[field] || null);
+      }
+    }
+
+    if (setClauses.length === 0) return false;
+
+    setClauses.push('updated_at = CURRENT_TIMESTAMP');
+    params.push(id);
+
+    const stmt = this.db.prepare(`UPDATE activities SET ${setClauses.join(', ')} WHERE id = ?`);
+    const result = stmt.run(...params);
+    return result.changes > 0;
+  }
+
+  getActivityParticipants(activityId: number) {
+    return this.db.prepare(`
+      SELECT ap.*, readers.name as reader_name
+      FROM activity_participants ap
+      LEFT JOIN readers ON ap.reader_id = readers.id
+      WHERE ap.activity_id = ?
+      ORDER BY ap.registered_at DESC
+    `).all(activityId);
+  }
+
+  cancelActivityRegistration(activityId: number, participantId: number) {
+    return this.db.transaction(() => {
+      const activity = this.getActivityById(activityId);
+      if (!activity) throw new Error('活动不存在');
+      if (activity.status !== 'upcoming') throw new Error('活动已开始，无法取消报名');
+
+      const result = this.db.prepare(`
+        DELETE FROM activity_participants WHERE id = ? AND activity_id = ?
+      `).run(participantId, activityId);
+
+      if (result.changes === 0) throw new Error('报名记录不存在');
+
+      this.db.prepare('UPDATE activities SET current_participants = current_participants - 1 WHERE id = ?').run(activityId);
+
+      return true;
+    })();
   }
 
   registerActivity(activityId: number, readerId: number) {

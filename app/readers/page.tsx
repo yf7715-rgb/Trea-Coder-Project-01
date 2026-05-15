@@ -416,7 +416,7 @@ export default function ReadersPage() {
             ))}
             {(!tagReader?.tags || tagReader.tags.length === 0) && (
               <p className="text-sm text-gray-500">暂无标签</p>
-            )}</div>
+            )}
           </div>
         </div>
       </Modal>

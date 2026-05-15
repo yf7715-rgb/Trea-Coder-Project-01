@@ -140,6 +140,16 @@ export function initDb() {
       avatar_url TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
+
+    CREATE TABLE IF NOT EXISTS overdue_reminders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      borrow_id INTEGER NOT NULL,
+      reminder_type TEXT NOT NULL,
+      note TEXT,
+      reminder_date TEXT DEFAULT CURRENT_TIMESTAMP,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (borrow_id) REFERENCES borrow_records(id) ON DELETE CASCADE
+    );
   `);
 
   return database;
