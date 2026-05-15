@@ -1,15 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-
-interface User {
-  id: string;
-  username: string;
-  name: string;
-  role: string;
-}
+import { authApi } from '../api';
+import { User } from '../types';
 
 interface AppContextType {
   currentUser: User | null;
-  setCurrentUser: (user: User | null) => void;
+  loading: boolean;
+  login: (username: string, password: string) => Promise<boolean>;
   logout: () => void;
 }
 
@@ -17,6 +13,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const storedUser = localStorage.getItem('currentUser');
@@ -33,12 +30,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, [currentUser]);
 
+  const login = async (username: string, password: string): Promise<boolean> => {
+    setLoading(true);
+    try {
+      const response = await authApi.login({ username, password });
+      if (response.success && response.data) {
+        setCurrentUser(response.data);
+        setLoading(false);
+        return true;
+      }
+      setLoading(false);
+      return false;
+    } catch (error) {
+      console.error('登录失败:', error);
+      setLoading(false);
+      return false;
+    }
+  };
+
   const logout = () => {
     setCurrentUser(null);
   };
 
   return (
-    <AppContext.Provider value={{ currentUser, setCurrentUser, logout }}>
+    <AppContext.Provider value={{ currentUser, loading, login, logout }}>
       {children}
     </AppContext.Provider>
   );

@@ -1,7 +1,6 @@
 import express, { Request, Response } from 'express';
 import { storage } from './storage';
-import { Order, OrderStatus, Wave, WaveStatus, WaveOrder, PickingTask, TaskStatus, ShortageRecord, ShortageStatus, ReviewRecord, ReviewStatus, Package, PackageItem } from './types';
-import { v4 as uuidv4 } from 'uuid';
+import { OrderStatus, WaveStatus, TaskStatus, ShortageStatus, ReviewStatus, User } from './types';
 
 const router = express.Router();
 
@@ -14,6 +13,8 @@ router.get('/dashboard', (req: Request, res: Response) => {
 
   const pendingOrders = orders.filter(o => o.status === OrderStatus.PENDING).length;
   const pickingOrders = orders.filter(o => o.status === OrderStatus.PICKING).length;
+  const pickedOrders = orders.filter(o => o.status === OrderStatus.PICKED).length;
+  const reviewedOrders = orders.filter(o => o.status === OrderStatus.REVIEWING).length;
   const completedOrders = orders.filter(o => o.status === OrderStatus.COMPLETED).length;
   const exceptionOrders = orders.filter(o => o.status === OrderStatus.EXCEPTION).length;
   const pendingTasks = tasks.filter(t => t.status === TaskStatus.PENDING).length;
@@ -26,6 +27,8 @@ router.get('/dashboard', (req: Request, res: Response) => {
     data: {
       pendingOrders,
       pickingOrders,
+      pickedOrders,
+      reviewedOrders,
       completedOrders,
       exceptionOrders,
       pendingTasks,
@@ -40,14 +43,47 @@ router.get('/dashboard', (req: Request, res: Response) => {
 
 // 订单列表
 router.get('/orders', (req: Request, res: Response) => {
-  const orders = storage.getOrders();
+  const { status } = req.query;
+  const orders = storage.getOrders(status as string);
   res.json({ success: true, data: orders });
+});
+
+// 单个订单
+router.get('/orders/:id', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const order = storage.getOrderById(id);
+  if (!order) {
+    return res.status(404).json({ success: false, message: '订单不存在' });
+  }
+  res.json({ success: true, data: order });
+});
+
+// 创建订单
+router.post('/orders', (req: Request, res: Response) => {
+  try {
+    const order = storage.addOrder(req.body);
+    res.json({ success: true, data: order, message: '订单创建成功' });
+  } catch (error) {
+    res.status(400).json({ success: false, message: '订单创建失败' });
+  }
 });
 
 // 波次列表
 router.get('/waves', (req: Request, res: Response) => {
   const waves = storage.getWaves();
   res.json({ success: true, data: waves });
+});
+
+// 单个波次
+router.get('/waves/:id', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const wave = storage.getWaveById(id);
+  if (!wave) {
+    return res.status(404).json({ success: false, message: '波次不存在' });
+  }
+  const waveTasks = storage.getPickingTasksByWaveId(id);
+  const orders = storage.getOrders().filter(o => wave.orderIds.includes(o.id));
+  res.json({ success: true, data: { ...wave, tasks: waveTasks, orders } });
 });
 
 // 创建波次
@@ -68,35 +104,16 @@ router.post('/waves', (req: Request, res: Response) => {
     return res.status(400).json({ success: false, message: '没有有效的待处理订单' });
   }
 
-  const waveId = uuidv4();
-  const wave: Wave = {
-    id: waveId,
-    code: `B${Date.now().toString().slice(-6)}`,
+  const wave = storage.addWave({
     name: name || `波次${Date.now().toString().slice(-6)}`,
-    status: WaveStatus.PENDING,
-    orderCount: validOrderIds.length,
-    totalQuantity: 0,
-    pickedQuantity: 0,
-    pickerId: null,
-    pickerName: null,
+    orderIds: validOrderIds,
     remark: remark || '',
-    createdAt: new Date().toISOString(),
-    startedAt: null,
-    completedAt: null,
-  };
+  });
 
-  storage.addWave(wave);
-
+  // 更新订单状态和波次ID
   validOrderIds.forEach(orderId => {
-    const waveOrder: WaveOrder = {
-      id: uuidv4(),
-      waveId,
-      orderId,
-      status: WaveStatus.PENDING,
-      createdAt: new Date().toISOString(),
-    };
-    storage.addWaveOrder(waveOrder);
-    storage.updateOrderStatus(orderId, OrderStatus.PENDING);
+    storage.updateOrderStatus(orderId, OrderStatus.IN_WAVE);
+    storage.updateOrderWaveId(orderId, wave.id);
   });
 
   res.json({ success: true, data: wave, message: '波次创建成功' });
@@ -105,9 +122,9 @@ router.post('/waves', (req: Request, res: Response) => {
 // 开始拣货
 router.post('/waves/:id/start', (req: Request, res: Response) => {
   const { id } = req.params;
-  const { pickerId, pickerName } = req.body;
+  const { pickerId } = req.body;
 
-  if (!pickerId || !pickerName) {
+  if (!pickerId) {
     return res.status(400).json({ success: false, message: '请选择拣货员' });
   }
 
@@ -116,20 +133,21 @@ router.post('/waves/:id/start', (req: Request, res: Response) => {
     return res.status(404).json({ success: false, message: '波次不存在' });
   }
 
-  if (wave.status !== WaveStatus.PENDING) {
+  if (wave.status !== WaveStatus.CREATED) {
     return res.status(400).json({ success: false, message: '波次状态不正确' });
   }
 
-  const waveOrders = storage.getWaveOrdersByWaveId(id);
-  const orderIds = waveOrders.map(wo => wo.orderId);
-  const orders = storage.getOrders().filter(o => orderIds.includes(o.id));
+  const picker = storage.getUserById(pickerId);
+  if (!picker) {
+    return res.status(400).json({ success: false, message: '拣货员不存在' });
+  }
+
+  const orders = storage.getOrders().filter(o => wave.orderIds.includes(o.id));
 
   // 为每个商品创建拣货任务
-  let totalQuantity = 0;
   orders.forEach(order => {
     order.items.forEach(item => {
-      const task: PickingTask = {
-        id: uuidv4(),
+      storage.addPickingTask({
         waveId: id,
         orderId: order.id,
         orderNo: order.orderNo,
@@ -137,16 +155,9 @@ router.post('/waves/:id/start', (req: Request, res: Response) => {
         skuName: item.skuName,
         location: item.location,
         quantity: item.quantity,
-        pickedQuantity: 0,
-        status: TaskStatus.PENDING,
         pickerId,
-        pickerName,
-        createdAt: new Date().toISOString(),
-        startedAt: null,
-        completedAt: null,
-      };
-      storage.addPickingTask(task);
-      totalQuantity += item.quantity;
+        pickerName: picker.name,
+      });
     });
     storage.updateOrderStatus(order.id, OrderStatus.PICKING);
   });
@@ -154,34 +165,70 @@ router.post('/waves/:id/start', (req: Request, res: Response) => {
   storage.updateWave(id, {
     status: WaveStatus.PICKING,
     pickerId,
-    pickerName,
-    totalQuantity,
+    pickerName: picker.name,
     startedAt: new Date().toISOString(),
-  });
-
-  waveOrders.forEach(wo => {
-    storage.updateWaveOrderStatus(wo.id, WaveStatus.PICKING);
   });
 
   res.json({ success: true, message: '开始拣货' });
 });
 
+// 完成波次拣货
+router.post('/waves/:id/complete', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const wave = storage.getWaveById(id);
+  if (!wave) {
+    return res.status(404).json({ success: false, message: '波次不存在' });
+  }
+
+  storage.updateWave(id, {
+    status: WaveStatus.COMPLETED,
+    completedAt: new Date().toISOString(),
+  });
+
+  res.json({ success: true, message: '波次完成' });
+});
+
 // 拣货任务列表
 router.get('/picking-tasks', (req: Request, res: Response) => {
-  const { status, pickerId } = req.query;
-  let tasks = storage.getPickingTasks();
-
-  if (status) {
-    tasks = tasks.filter(t => t.status === status);
-  }
-  if (pickerId) {
-    tasks = tasks.filter(t => t.pickerId === pickerId);
-  }
-
+  const { status, pickerId, waveId } = req.query;
+  const tasks = storage.getPickingTasks({
+    status: status as string,
+    pickerId: pickerId as string,
+    waveId: waveId as string,
+  });
   res.json({ success: true, data: tasks });
 });
 
-// 确认拣货
+// 单个拣货任务
+router.get('/picking-tasks/:id', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const task = storage.getPickingTaskById(id);
+  if (!task) {
+    return res.status(404).json({ success: false, message: '任务不存在' });
+  }
+  res.json({ success: true, data: task });
+});
+
+// 开始任务拣货
+router.post('/picking-tasks/:id/start', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const task = storage.getPickingTaskById(id);
+  if (!task) {
+    return res.status(404).json({ success: false, message: '任务不存在' });
+  }
+
+  if (task.status !== TaskStatus.PENDING) {
+    return res.status(400).json({ success: false, message: '任务状态不正确' });
+  }
+
+  storage.updatePickingTask(id, {
+    status: TaskStatus.PICKING,
+  });
+
+  res.json({ success: true, message: '开始拣货' });
+});
+
+// 确认拣货完成
 router.post('/picking-tasks/:id/complete', (req: Request, res: Response) => {
   const { id } = req.params;
   const { pickedQuantity } = req.body;
@@ -191,32 +238,39 @@ router.post('/picking-tasks/:id/complete', (req: Request, res: Response) => {
     return res.status(404).json({ success: false, message: '任务不存在' });
   }
 
-  if (task.status === TaskStatus.COMPLETED) {
+  if (task.status === TaskStatus.PICKED || task.status === TaskStatus.COMPLETED) {
     return res.status(400).json({ success: false, message: '任务已完成' });
   }
 
+  const finalPickedQuantity = pickedQuantity ?? task.quantity;
+
   storage.updatePickingTask(id, {
-    pickedQuantity: pickedQuantity || task.quantity,
-    status: TaskStatus.COMPLETED,
-    completedAt: new Date().toISOString(),
+    pickedQuantity: finalPickedQuantity,
+    status: TaskStatus.PICKED,
+    pickedAt: new Date().toISOString(),
   });
 
   // 检查波次是否所有任务都已完成
   const waveTasks = storage.getPickingTasksByWaveId(task.waveId);
-  const allCompleted = waveTasks.every(t => t.status === TaskStatus.COMPLETED);
+  const allCompleted = waveTasks.every(t => 
+    t.status === TaskStatus.PICKED || 
+    t.status === TaskStatus.COMPLETED || 
+    t.status === TaskStatus.SHORTAGE
+  );
+
   if (allCompleted) {
     storage.updateWave(task.waveId, {
       status: WaveStatus.PICKED,
-      pickedQuantity: waveTasks.reduce((sum, t) => sum + t.pickedQuantity, 0),
       completedAt: new Date().toISOString(),
     });
 
     // 更新订单状态
-    const waveOrders = storage.getWaveOrdersByWaveId(task.waveId);
-    waveOrders.forEach(wo => {
-      storage.updateOrderStatus(wo.orderId, OrderStatus.PICKED);
-      storage.updateWaveOrderStatus(wo.id, WaveStatus.PICKED);
-    });
+    const wave = storage.getWaveById(task.waveId);
+    if (wave) {
+      wave.orderIds.forEach(orderId => {
+        storage.updateOrderStatus(orderId, OrderStatus.PICKED);
+      });
+    }
   }
 
   res.json({ success: true, message: '拣货完成' });
@@ -232,8 +286,10 @@ router.post('/picking-tasks/:id/shortage', (req: Request, res: Response) => {
     return res.status(404).json({ success: false, message: '任务不存在' });
   }
 
-  const shortage: ShortageRecord = {
-    id: uuidv4(),
+  const finalActualQty = actualQuantity ?? task.quantity - shortageQuantity ?? 0;
+  const finalShortageQty = shortageQuantity ?? task.quantity - finalActualQty;
+
+  const shortage = storage.addShortage({
     taskId: id,
     waveId: task.waveId,
     orderId: task.orderId,
@@ -242,24 +298,17 @@ router.post('/picking-tasks/:id/shortage', (req: Request, res: Response) => {
     skuName: task.skuName,
     location: task.location,
     requiredQuantity: task.quantity,
-    actualQuantity: actualQuantity || task.quantity - shortageQuantity,
-    shortageQuantity: shortageQuantity || task.quantity - actualQuantity,
-    status: ShortageStatus.REPORTED,
+    actualQuantity: finalActualQty,
+    shortageQuantity: finalShortageQty,
     reporterId,
     reporterName,
-    handlerId: null,
-    handlerName: null,
-    solution: null,
     remark: remark || '',
-    createdAt: new Date().toISOString(),
-    handledAt: null,
-  };
+  });
 
-  storage.addShortage(shortage);
   storage.updatePickingTask(id, {
-    pickedQuantity: actualQuantity || task.quantity - shortageQuantity,
+    pickedQuantity: finalActualQty,
     status: TaskStatus.SHORTAGE,
-    completedAt: new Date().toISOString(),
+    pickedAt: new Date().toISOString(),
   });
 
   storage.updateOrderStatus(task.orderId, OrderStatus.EXCEPTION);
@@ -270,13 +319,18 @@ router.post('/picking-tasks/:id/shortage', (req: Request, res: Response) => {
 // 缺货列表
 router.get('/shortages', (req: Request, res: Response) => {
   const { status } = req.query;
-  let shortages = storage.getShortages();
-
-  if (status) {
-    shortages = shortages.filter(s => s.status === status);
-  }
-
+  const shortages = storage.getShortages(status as string);
   res.json({ success: true, data: shortages });
+});
+
+// 单个缺货记录
+router.get('/shortages/:id', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const shortage = storage.getShortageById(id);
+  if (!shortage) {
+    return res.status(404).json({ success: false, message: '缺货记录不存在' });
+  }
+  res.json({ success: true, data: shortage });
 });
 
 // 处理缺货
@@ -295,7 +349,7 @@ router.post('/shortages/:id/resolve', (req: Request, res: Response) => {
     handlerId,
     handlerName,
     remark,
-    handledAt: new Date().toISOString(),
+    resolvedAt: new Date().toISOString(),
   });
 
   // 更新任务状态
@@ -313,28 +367,19 @@ router.post('/shortages/:id/resolve', (req: Request, res: Response) => {
 
   // 检查波次是否所有任务都已完成
   const waveTasks = storage.getPickingTasksByWaveId(shortage.waveId);
-  const allCompleted = waveTasks.every(t => t.status === TaskStatus.COMPLETED);
+  const allCompleted = waveTasks.every(t => 
+    t.status === TaskStatus.COMPLETED || 
+    t.status === TaskStatus.PICKED
+  );
+
   if (allCompleted) {
     storage.updateWave(shortage.waveId, {
       status: WaveStatus.PICKED,
-      pickedQuantity: waveTasks.reduce((sum, t) => sum + t.pickedQuantity, 0),
       completedAt: new Date().toISOString(),
     });
   }
 
   res.json({ success: true, message: '缺货已处理' });
-});
-
-// 用户列表（按角色筛选）
-router.get('/users', (req: Request, res: Response) => {
-  const { role } = req.query;
-  let users = storage.getUsers();
-
-  if (role) {
-    users = users.filter(u => u.role === role);
-  }
-
-  res.json({ success: true, data: users });
 });
 
 // 复核记录列表
@@ -343,29 +388,47 @@ router.get('/reviews', (req: Request, res: Response) => {
   res.json({ success: true, data: reviews });
 });
 
+// 单个复核记录
+router.get('/reviews/:id', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const review = storage.getReviewById(id);
+  if (!review) {
+    return res.status(404).json({ success: false, message: '复核记录不存在' });
+  }
+  res.json({ success: true, data: review });
+});
+
 // 创建复核记录
 router.post('/reviews', (req: Request, res: Response) => {
   const { waveId, orderId, reviewerId, items, remark } = req.body;
 
-  const hasDiscrepancy = items.some((item: { actualQuantity: number; expectedQuantity: number }) => 
-    item.actualQuantity !== item.expectedQuantity
-  );
+  const reviewer = storage.getUserById(reviewerId);
+  if (!reviewer) {
+    return res.status(400).json({ success: false, message: '复核员不存在' });
+  }
 
-  const review: ReviewRecord = {
-    id: uuidv4(),
+  const order = storage.getOrderById(orderId);
+  if (!order) {
+    return res.status(404).json({ success: false, message: '订单不存在' });
+  }
+
+  const reviewItems = items.map((item: { sku: string; skuName: string; expectedQuantity: number; actualQuantity: number }) => ({
+    ...item,
+    difference: item.expectedQuantity - item.actualQuantity,
+  }));
+
+  const review = storage.addReview({
     waveId,
     orderId,
+    orderNo: order.orderNo,
     reviewerId,
-    items,
-    status: hasDiscrepancy ? ReviewStatus.DISCREPANCY : ReviewStatus.MATCHED,
+    reviewerName: reviewer.name,
+    items: reviewItems,
     remark: remark || '',
-    createdAt: new Date().toISOString(),
-  };
-
-  storage.addReview(review);
+  });
   
-  if (!hasDiscrepancy) {
-    storage.updateOrderStatus(orderId, OrderStatus.REVIEWED);
+  if (review.status === ReviewStatus.MATCHED) {
+    storage.updateOrderStatus(orderId, OrderStatus.REVIEWING);
   } else {
     storage.updateOrderStatus(orderId, OrderStatus.EXCEPTION);
   }
@@ -373,7 +436,7 @@ router.post('/reviews', (req: Request, res: Response) => {
   res.json({ 
     success: true, 
     data: review, 
-    message: hasDiscrepancy ? '存在差异' : '复核通过' 
+    message: review.status === ReviewStatus.DISCREPANCY ? '存在差异' : '复核通过' 
   });
 });
 
@@ -383,62 +446,102 @@ router.get('/packages', (req: Request, res: Response) => {
   res.json({ success: true, data: packages });
 });
 
+// 单个包裹
+router.get('/packages/:id', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const pkg = storage.getPackageById(id);
+  if (!pkg) {
+    return res.status(404).json({ success: false, message: '包裹不存在' });
+  }
+  res.json({ success: true, data: pkg });
+});
+
 // 创建包裹
 router.post('/packages', (req: Request, res: Response) => {
-  const { waveId, orderId, weight, items, packedBy, trackingNo, logisticsCompany, remark } = req.body;
+  const { waveId, orderId, weight, items, packedBy, packedByName, trackingNo, logisticsCompany, remark } = req.body;
 
   const order = storage.getOrderById(orderId);
   if (!order) {
     return res.status(404).json({ success: false, message: '订单不存在' });
   }
 
-  const packageItems: PackageItem[] = items.map((item: { sku: string; skuName: string; quantity: number }) => ({
-    id: uuidv4(),
-    ...item,
-  }));
-
-  const pkg: Package = {
-    id: uuidv4(),
+  const pkg = storage.addPackage({
     waveId,
     orderId,
     orderNo: order.orderNo,
     weight,
-    items: packageItems,
+    items,
     packedBy,
+    packedByName,
     trackingNo,
     logisticsCompany,
     remark,
-    createdAt: new Date().toISOString(),
-  };
+  });
 
-  storage.addPackage(pkg);
   storage.updateOrderStatus(orderId, OrderStatus.COMPLETED);
 
   // 检查波次是否所有订单都已完成
-  const waveOrders = storage.getWaveOrdersByWaveId(waveId);
-  const waveOrderIds = waveOrders.map(wo => wo.orderId);
-  const orders = storage.getOrders().filter(o => waveOrderIds.includes(o.id));
-  const allCompleted = orders.every(o => o.status === OrderStatus.COMPLETED);
-  
-  if (allCompleted) {
-    storage.updateWave(waveId, {
-      status: WaveStatus.COMPLETED,
-      completedAt: new Date().toISOString(),
-    });
+  const wave = storage.getWaveById(waveId);
+  if (wave) {
+    const orders = storage.getOrders().filter(o => wave.orderIds.includes(o.id));
+    const allCompleted = orders.every(o => o.status === OrderStatus.COMPLETED);
+    
+    if (allCompleted) {
+      storage.updateWave(waveId, {
+        status: WaveStatus.COMPLETED,
+        completedAt: new Date().toISOString(),
+      });
+    }
   }
 
   res.json({ success: true, data: pkg, message: '打包出库完成' });
+});
+
+// 用户列表（按角色筛选）
+router.get('/users', (req: Request, res: Response) => {
+  const { role } = req.query;
+  const users = storage.getUsers(role as string);
+  const usersWithoutPassword = users.map(user => {
+    const { password, ...userWithoutPassword } = user;
+    return userWithoutPassword as Omit<User, 'password'>;
+  });
+  res.json({ success: true, data: usersWithoutPassword });
+});
+
+// 单个用户
+router.get('/users/:id', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const user = storage.getUserById(id);
+  if (!user) {
+    return res.status(404).json({ success: false, message: '用户不存在' });
+  }
+  const { password, ...userWithoutPassword } = user;
+  res.json({ success: true, data: userWithoutPassword });
+});
+
+// 库位列表
+router.get('/locations', (req: Request, res: Response) => {
+  const locations = storage.getLocations();
+  res.json({ success: true, data: locations });
+});
+
+// 单个库位
+router.get('/locations/:id', (req: Request, res: Response) => {
+  const { id } = req.params;
+  const location = storage.getLocationById(id);
+  if (!location) {
+    return res.status(404).json({ success: false, message: '库位不存在' });
+  }
+  res.json({ success: true, data: location });
 });
 
 // 登录
 router.post('/auth/login', (req: Request, res: Response) => {
   const { username, password } = req.body;
 
-  // 简单的验证，实际项目中应该使用加密和更安全的验证方式
-  const users = storage.getUsers();
-  const user = users.find(u => u.username === username && u.password === password);
+  const user = storage.getUserByUsername(username);
 
-  if (!user) {
+  if (!user || user.password !== password) {
     return res.status(401).json({ success: false, message: '用户名或密码错误' });
   }
 

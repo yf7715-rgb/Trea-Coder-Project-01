@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Wave, WaveStatus, User } from '../types';
+import { Wave, WaveStatus, User, Order } from '../types';
 import { waveApi, orderApi, userApi } from '../api';
 import Loading from '../components/common/Loading';
 import EmptyState from '../components/common/EmptyState';
@@ -14,7 +14,7 @@ const Waves: React.FC = () => {
   const [selectedWave, setSelectedWave] = useState<Wave | null>(null);
   const [selectedPicker, setSelectedPicker] = useState('');
   const [waveName, setWaveName] = useState('');
-  const [availableOrders, setAvailableOrders] = useState<any[]>([]);
+  const [availableOrders, setAvailableOrders] = useState<Order[]>([]);
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
 
   useEffect(() => {
@@ -37,9 +37,9 @@ const Waves: React.FC = () => {
 
   const fetchUsers = async () => {
     try {
-      const response = await userApi.getUsers();
+      const response = await userApi.getUsers({ role: 'picker' });
       if (response.success && response.data) {
-        setUsers(response.data.filter(u => u.role === 'picker'));
+        setUsers(response.data);
       }
     } catch (error) {
       console.error('获取用户失败:', error);
