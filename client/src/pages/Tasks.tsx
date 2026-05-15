@@ -38,6 +38,17 @@ const Tasks: React.FC = () => {
     }
   };
 
+  const handleStartTask = async (task: PickingTask) => {
+    try {
+      const response = await taskApi.startTask(task.id);
+      if (response.success) {
+        fetchTasks();
+      }
+    } catch (error) {
+      console.error('开始任务失败:', error);
+    }
+  };
+
   const handleCompleteTask = async (task: PickingTask) => {
     try {
       const response = await taskApi.completeTask(task.id, { pickedQuantity: task.quantity });
@@ -158,20 +169,41 @@ const Tasks: React.FC = () => {
                     </td>
                     <td className="px-6 py-4">
                       {task.status === TaskStatus.PENDING && (
-                        <button
-                          onClick={() => handleCompleteTask(task)}
-                          className="text-sm text-green-600 hover:text-green-700 mr-3"
-                        >
-                          确认拣货
-                        </button>
+                        <>
+                          <button
+                            onClick={() => handleStartTask(task)}
+                            className="text-sm text-blue-600 hover:text-blue-700 mr-3"
+                          >
+                            开始拣货
+                          </button>
+                          <button
+                            onClick={() => openShortageModal(task)}
+                            className="text-sm text-red-600 hover:text-red-700"
+                          >
+                            上报缺货
+                          </button>
+                        </>
                       )}
-                      {(task.status === TaskStatus.PENDING || task.status === TaskStatus.PICKING) && (
-                        <button
-                          onClick={() => openShortageModal(task)}
-                          className="text-sm text-red-600 hover:text-red-700"
-                        >
-                          上报缺货
-                        </button>
+                      {task.status === TaskStatus.PICKING && (
+                        <>
+                          <button
+                            onClick={() => handleCompleteTask(task)}
+                            className="text-sm text-green-600 hover:text-green-700 mr-3"
+                          >
+                            确认拣货
+                          </button>
+                          <button
+                            onClick={() => openShortageModal(task)}
+                            className="text-sm text-red-600 hover:text-red-700"
+                          >
+                            上报缺货
+                          </button>
+                        </>
+                      )}
+                      {(task.status === TaskStatus.PICKED || 
+                        task.status === TaskStatus.COMPLETED || 
+                        task.status === TaskStatus.CANCELLED) && (
+                        <span className="text-sm text-gray-400">-</span>
                       )}
                     </td>
                   </tr>

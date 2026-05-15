@@ -158,11 +158,15 @@ const ReviewPack: React.FC = () => {
   };
 
   const pendingReviewOrders = orders.filter(o => 
-    o.status === OrderStatus.PICKED || o.status === OrderStatus.REVIEWING
+    o.status === OrderStatus.PICKED
   );
 
   const pendingPackOrders = orders.filter(o => 
-    o.status === OrderStatus.REVIEWING || o.status === OrderStatus.PACKED
+    o.status === OrderStatus.REVIEWING
+  );
+
+  const completedOrders = orders.filter(o => 
+    o.status === OrderStatus.PACKED || o.status === OrderStatus.COMPLETED || o.status === OrderStatus.SHIPPED
   );
 
   if (loading) {
@@ -380,6 +384,46 @@ const ReviewPack: React.FC = () => {
                         </td>
                         <td className="px-6 py-4 text-sm text-gray-500">
                           {new Date(pkg.packedAt).toLocaleString('zh-CN')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {completedOrders.length > 0 && (
+            <div className="mt-6">
+              <h3 className="text-lg font-medium text-gray-900 mb-4">已完成订单</h3>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">订单号</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">客户</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">商品数</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">创建时间</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {completedOrders.map((order) => (
+                      <tr key={order.id} className="hover:bg-gray-50">
+                        <td className="px-6 py-4">
+                          <span className="font-medium text-gray-900">{order.orderNo}</span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="text-sm text-gray-900">{order.customerName}</span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="text-sm text-gray-900">{order.items.length} 件</span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <StatusBadge status={order.status} />
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-500">
+                          {new Date(order.createdAt).toLocaleString('zh-CN')}
                         </td>
                       </tr>
                     ))}

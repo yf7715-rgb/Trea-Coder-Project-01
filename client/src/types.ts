@@ -24,6 +24,7 @@ export enum TaskStatus {
   PICKING = 'picking',
   PICKED = 'picked',
   SHORTAGE = 'shortage',
+  COMPLETED = 'completed',
   CANCELLED = 'cancelled'
 }
 

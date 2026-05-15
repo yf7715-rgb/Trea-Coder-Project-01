@@ -184,22 +184,44 @@ npm run dev:client  # 启动前端（端口 5173）
 ## 状态流转
 
 ### 订单状态
-- PENDING (待处理) → PICKING (拣货中) → PICKED (拣货完成) → REVIEWED (复核完成) → COMPLETED (已完成)
-- PENDING (待处理) → PICKING (拣货中) → EXCEPTION (异常) → ... → COMPLETED (已完成)
+- **PENDING (待处理)** → 已创建但未分配波次
+- **IN_WAVE (已入波次)** → 已分配到波次待拣货
+- **PICKING (拣货中)** → 拣货员正在拣货
+- **PICKED (拣货完成)** → 拣货完成待复核
+- **REVIEWING (复核中)** → 已完成复核待打包
+- **PACKED (已打包)** → 打包完成待出库
+- **COMPLETED (已完成)** → 全部流程完成
+- **SHIPPED (已出库)** → 已出库发货
+- **EXCEPTION (异常)** → 存在异常（如缺货）
 
 ### 波次状态
-- PENDING (待处理) → PICKING (拣货中) → PICKED (拣货完成) → COMPLETED (已完成)
+- **CREATED (已创建)** → 波次已创建待拣货
+- **PICKING (拣货中)** → 拣货进行中
+- **PICKED (拣货完成)** → 全部任务拣货完成
+- **REVIEWING (复核中)** → 复核进行中
+- **COMPLETED (已完成)** → 波次全部完成
+- **EXCEPTION (异常)** → 波次存在异常
 
 ### 任务状态
-- PENDING (待处理) → PICKING (拣货中) → COMPLETED (已完成)
-- PENDING (待处理) → PICKING (拣货中) → SHORTAGE (缺货) → COMPLETED (已完成)
+- **PENDING (待拣货)** → 待拣货员开始拣货
+- **PICKING (拣货中)** → 拣货进行中
+- **PICKED (已拣货)** → 拣货完成，待后续处理
+- **SHORTAGE (缺货)** → 上报缺货，待处理
+- **COMPLETED (已完成)** → 任务全部完成
+- **CANCELLED (已取消)** → 任务已取消
 
 ### 缺货状态
-- REPORTED (已上报) → RESOLVED (已处理)
+- **REPORTED (已上报)** → 缺货已上报，待处理
+- **CONFIRMED (已确认)** → 缺货已确认（可选状态）
+- **RESOLVED (已解决)** → 缺货已处理完成
+- **CANCELLED (已取消)** → 缺货记录已取消
 
 ### 复核状态
-- MATCHED (一致) → COMPLETED
-- DISCREPANCY (差异) → 异常处理
+- **PENDING (待复核)** → 待复核
+- **REVIEWING (复核中)** → 复核进行中
+- **MATCHED (一致)** → 复核数量一致
+- **DISCREPANCY (差异)** → 复核数量有差异
+- **RESOLVED (已解决)** → 差异已处理完成
 
 ## 构建部署
 
