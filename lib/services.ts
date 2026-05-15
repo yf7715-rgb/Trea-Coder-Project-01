@@ -131,6 +131,28 @@ export class LibraryService {
     })();
   }
 
+  updateReader(id: number, reader: Partial<Reader>) {
+    const setClauses: string[] = [];
+    const params: any[] = [];
+
+    const fields = ['card_number', 'name', 'phone', 'email', 'address', 'avatar_url', 'status', 'max_books'];
+    for (const field of fields) {
+      if (field in reader) {
+        setClauses.push(`${field} = ?`);
+        params.push((reader as any)[field] || null);
+      }
+    }
+
+    if (setClauses.length === 0) return false;
+
+    setClauses.push('updated_at = CURRENT_TIMESTAMP');
+    params.push(id);
+
+    const stmt = this.db.prepare(`UPDATE readers SET ${setClauses.join(', ')} WHERE id = ?`);
+    const result = stmt.run(...params);
+    return result.changes > 0;
+  }
+
   addReaderTag(readerId: number, tag: string) {
     const stmt = this.db.prepare('INSERT OR IGNORE INTO reader_tags (reader_id, tag) VALUES (?, ?)');
     stmt.run(readerId, tag);

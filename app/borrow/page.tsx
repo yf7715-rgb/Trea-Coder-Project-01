@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { RefreshCw, ArrowRight, BookCopy, Clock, Plus } from 'lucide-react';
+import { RefreshCw, ArrowRight, BookCopy, Clock, Plus, Eye, AlertCircle } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Modal } from '@/components/Modal';
@@ -19,36 +19,70 @@ interface BorrowRecord {
   reader_name?: string;
 }
 
+interface Book {
+  id: number;
+  title: string;
+  available_copies: number;
+}
+
+interface Reader {
+  id: number;
+  name: string;
+  card_number: string;
+}
+
 export default function BorrowPage() {
   const [records, setRecords] = useState<BorrowRecord[]>([]);
+  const [books, setBooks] = useState<Book[]>([]);
+  const [readers, setReaders] = useState<Reader[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [showReturnModal, setShowReturnModal] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState<BorrowRecord | null>(null);
   const [formData, setFormData] = useState({
     bookId: '',
     readerId: '',
     days: 30,
   });
+  const [returnForm, setReturnForm] = useState({
+    hasDamage: false,
+    damageType: '',
+    damageDescription: '',
+  });
 
-  const loadRecords = async () => {
+  const loadData = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/borrow');
-      const data = await res.json();
-      if (data.success) {
-        setRecords(data.data.records);
-      } else {
-        setError(data.error);
+      const [recordsRes, booksRes, readersRes] = await Promise.all([
+        fetch('/api/borrow'),
+        fetch('/api/books'),
+        fetch('/api/readers'),
+      ]);
+
+      const recordsData = await recordsRes.json();
+      const booksData = await booksRes.json();
+      const readersData = await readersRes.json();
+
+      if (recordsData.success) {
+        setRecords(recordsData.data.records);
+      }
+      if (booksData.success) {
+        setBooks(booksData.data.books.filter((b: Book) => b.available_copies > 0));
+      }
+      if (readersData.success) {
+        setReaders(readersData.data.readers);
       }
     } catch (e) {
-      setError('加载借阅记录失败');
+      setError('加载数据失败');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadRecords();
+    loadData();
   }, []);
 
   const handleBorrow = async (e: React.FormEvent) => {
@@ -67,7 +101,7 @@ export default function BorrowPage() {
       if (data.success) {
         setShowModal(false);
         setFormData({ bookId: '', readerId: '', days: 30 });
-        loadRecords();
+        loadData();
       } else {
         alert(data.error);
       }
@@ -76,18 +110,24 @@ export default function BorrowPage() {
     }
   };
 
-  const handleReturn = async (id: number, hasDamage: boolean = false) => {
+  const handleReturn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedRecord) return;
     try {
-      const res = await fetch(`/api/borrow/${id}/return`, {
+      const res = await fetch(`/api/borrow/${selectedRecord.id}/return`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          damageType: hasDamage ? '封面破损' : undefined,
+          damageType: returnForm.hasDamage ? returnForm.damageType : undefined,
+          damageDescription: returnForm.hasDamage ? returnForm.damageDescription : undefined,
         }),
       });
       const data = await res.json();
       if (data.success) {
-        loadRecords();
+        setShowReturnModal(false);
+        setSelectedRecord(null);
+        setReturnForm({ hasDamage: false, damageType: '', damageDescription: '' });
+        loadData();
       } else {
         alert(data.error);
       }
@@ -105,13 +145,24 @@ export default function BorrowPage() {
       });
       const data = await res.json();
       if (data.success) {
-        loadRecords();
+        loadData();
       } else {
         alert(data.error);
       }
     } catch (e) {
       alert('续借失败');
     }
+  };
+
+  const openReturnModal = (record: BorrowRecord) => {
+    setSelectedRecord(record);
+    setReturnForm({ hasDamage: false, damageType: '', damageDescription: '' });
+    setShowReturnModal(true);
+  };
+
+  const openDetailModal = (record: BorrowRecord) => {
+    setSelectedRecord(record);
+    setShowDetailModal(true);
   };
 
   const getStatusBadge = (status: string) => {
@@ -130,7 +181,7 @@ export default function BorrowPage() {
   if (error && records.length === 0) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <ErrorState title="加载失败" description={error} retry={loadRecords} />
+        <ErrorState title="加载失败" description={error} retry={loadData} />
       </div>
     );
   }
@@ -198,23 +249,32 @@ export default function BorrowPage() {
                     <td className="py-3 px-4 text-gray-600">{record.return_date || '-'}</td>
                     <td className="py-3 px-4">{getStatusBadge(record.status)}</td>
                     <td className="py-3 px-4">
-                      {record.status === 'borrowed' && (
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleReturn(record.id)}
-                            className="text-sm text-green-600 hover:text-green-800"
-                          >
-                            归还
-                          </button>
-                          <ArrowRight className="w-4 h-4 text-gray-300" />
-                          <button
-                            onClick={() => handleRenew(record.id)}
-                            className="text-sm text-blue-600 hover:text-blue-800"
-                          >
-                            续借 ({record.renew_count}/2)
-                          </button>
-                        </div>
-                      )}
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => openDetailModal(record)}
+                          className="p-1 text-gray-400 hover:text-gray-600"
+                          title="查看详情"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                        {record.status === 'borrowed' && (
+                          <>
+                            <button
+                              onClick={() => openReturnModal(record)}
+                              className="text-sm text-green-600 hover:text-green-800"
+                            >
+                              归还
+                            </button>
+                            <ArrowRight className="w-4 h-4 text-gray-300" />
+                            <button
+                              onClick={() => handleRenew(record.id)}
+                              className="text-sm text-blue-600 hover:text-blue-800"
+                            >
+                              续借 ({record.renew_count}/2)
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -228,30 +288,39 @@ export default function BorrowPage() {
         isOpen={showModal}
         onClose={() => setShowModal(false)}
         title="新增借阅"
-        size="sm"
       >
         <form onSubmit={handleBorrow} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">图书ID *</label>
-            <input
-              type="number"
+            <label className="block text-sm font-medium text-gray-700 mb-1">选择图书 *</label>
+            <select
               required
               value={formData.bookId}
               onChange={(e) => setFormData({ ...formData, bookId: e.target.value })}
               className="input"
-              placeholder="输入图书ID"
-            />
+            >
+              <option value="">请选择图书</option>
+              {books.map((book) => (
+                <option key={book.id} value={book.id}>
+                  {book.title} (可借: {book.available_copies})
+                </option>
+              ))}
+            </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">读者ID *</label>
-            <input
-              type="number"
+            <label className="block text-sm font-medium text-gray-700 mb-1">选择读者 *</label>
+            <select
               required
               value={formData.readerId}
               onChange={(e) => setFormData({ ...formData, readerId: e.target.value })}
               className="input"
-              placeholder="输入读者ID"
-            />
+            >
+              <option value="">请选择读者</option>
+              {readers.map((reader) => (
+                <option key={reader.id} value={reader.id}>
+                  {reader.name} ({reader.card_number})
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">借阅天数</label>
@@ -277,6 +346,158 @@ export default function BorrowPage() {
             </button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={showDetailModal}
+        onClose={() => {
+          setShowDetailModal(false);
+          setSelectedRecord(null);
+        }}
+        title="借阅详情"
+      >
+        {selectedRecord && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm text-gray-500">图书名称</label>
+                <p className="font-medium text-gray-900">{selectedRecord.book_title}</p>
+              </div>
+              <div>
+                <label className="text-sm text-gray-500">读者姓名</label>
+                <p className="font-medium text-gray-900">{selectedRecord.reader_name}</p>
+              </div>
+              <div>
+                <label className="text-sm text-gray-500">借阅日期</label>
+                <p className="font-medium text-gray-900">{selectedRecord.borrow_date}</p>
+              </div>
+              <div>
+                <label className="text-sm text-gray-500">应还日期</label>
+                <p className="font-medium text-gray-900">{selectedRecord.due_date}</p>
+              </div>
+              <div>
+                <label className="text-sm text-gray-500">归还日期</label>
+                <p className="font-medium text-gray-900">{selectedRecord.return_date || '-'}</p>
+              </div>
+              <div>
+                <label className="text-sm text-gray-500">续借次数</label>
+                <p className="font-medium text-gray-900">{selectedRecord.renew_count}/2</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-sm text-gray-500">当前状态：</label>
+              {getStatusBadge(selectedRecord.status)}
+            </div>
+            <div className="pt-4 border-t border-gray-100">
+              <button
+                onClick={() => {
+                  setShowDetailModal(false);
+                  setSelectedRecord(null);
+                }}
+                className="btn btn-secondary w-full"
+              >
+                关闭
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        isOpen={showReturnModal}
+        onClose={() => {
+          setShowReturnModal(false);
+          setSelectedRecord(null);
+        }}
+        title="归还图书"
+      >
+        {selectedRecord && (
+          <form onSubmit={handleReturn} className="space-y-4">
+            <div className="bg-gray-50 rounded-lg p-4 mb-4">
+              <h4 className="font-medium text-gray-900 mb-2">借阅信息</h4>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div>
+                  <span className="text-gray-500">图书：</span>
+                  <span className="text-gray-900">{selectedRecord.book_title}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500">读者：</span>
+                  <span className="text-gray-900">{selectedRecord.reader_name}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500">借阅日期：</span>
+                  <span className="text-gray-900">{selectedRecord.borrow_date}</span>
+                </div>
+                <div>
+                  <span className="text-gray-500">应还日期：</span>
+                  <span className="text-gray-900">{selectedRecord.due_date}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <input
+                type="checkbox"
+                id="hasDamage"
+                checked={returnForm.hasDamage}
+                onChange={(e) => setReturnForm({ ...returnForm, hasDamage: e.target.checked })}
+                className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+              />
+              <label htmlFor="hasDamage" className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                <AlertCircle className="w-4 h-4 text-yellow-500" />
+                图书有损坏
+              </label>
+            </div>
+
+            {returnForm.hasDamage && (
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">损坏类型 *</label>
+                  <select
+                    required
+                    value={returnForm.damageType}
+                    onChange={(e) => setReturnForm({ ...returnForm, damageType: e.target.value })}
+                    className="input"
+                  >
+                    <option value="">请选择损坏类型</option>
+                    <option value="封面破损">封面破损</option>
+                    <option value="页面缺失">页面缺失</option>
+                    <option value="污渍">污渍</option>
+                    <option value="水浸">水浸</option>
+                    <option value="涂鸦">涂鸦</option>
+                    <option value="装订脱落">装订脱落</option>
+                    <option value="其他">其他</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">损坏描述</label>
+                  <textarea
+                    value={returnForm.damageDescription}
+                    onChange={(e) => setReturnForm({ ...returnForm, damageDescription: e.target.value })}
+                    className="input min-h-[80px]"
+                    placeholder="请详细描述图书的损坏情况..."
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex gap-3 pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowReturnModal(false);
+                  setSelectedRecord(null);
+                }}
+                className="btn btn-secondary flex-1"
+              >
+                取消
+              </button>
+              <button type="submit" className="btn btn-primary flex-1">
+                确认归还
+              </button>
+            </div>
+          </form>
+        )}
       </Modal>
     </div>
   );

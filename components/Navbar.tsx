@@ -2,14 +2,16 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Users, BookCopy, Clock, AlertTriangle, Calendar, Tag } from 'lucide-react';
+import { BookOpen, Users, BookCopy, Clock, AlertTriangle, Calendar, Tag, ListTodo, AlertCircle } from 'lucide-react';
 
 const navItems = [
   { path: '/', label: '首页', icon: BookOpen },
   { path: '/books', label: '图书管理', icon: BookCopy },
   { path: '/readers', label: '读者管理', icon: Users },
   { path: '/borrow', label: '借阅管理', icon: Clock },
+  { path: '/reservations', label: '预约排队', icon: ListTodo },
   { path: '/overdue', label: '逾期处理', icon: AlertTriangle },
+  { path: '/damage', label: '损坏赔付', icon: AlertCircle },
   { path: '/activities', label: '活动推荐', icon: Calendar },
   { path: '/tags', label: '读者标签', icon: Tag },
 ];

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Search, Plus, Edit, Users, RefreshCw, Tag, X } from 'lucide-react';
+import { Search, Plus, Edit, Users, RefreshCw, Tag, X, Eye } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState';
 import { ErrorState } from '@/components/ErrorState';
 import { Modal } from '@/components/Modal';
@@ -17,6 +17,8 @@ interface Reader {
   max_books: number;
   borrowed_count: number;
   tags?: string[];
+  created_at?: string;
+  updated_at?: string;
 }
 
 export default function ReadersPage() {
@@ -25,8 +27,10 @@ export default function ReadersPage() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
+  const [showDetailModal, setShowDetailModal] = useState(false);
   const [showTagModal, setShowTagModal] = useState(false);
   const [editingReader, setEditingReader] = useState<Reader | null>(null);
+  const [viewingReader, setViewingReader] = useState<Reader | null>(null);
   const [tagReader, setTagReader] = useState<Reader | null>(null);
   const [newTag, setNewTag] = useState('');
   const [formData, setFormData] = useState({
@@ -63,14 +67,17 @@ export default function ReadersPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch('/api/readers', {
-        method: 'POST',
+      const url = editingReader ? `/api/readers/${editingReader.id}` : '/api/readers';
+      const method = editingReader ? 'PUT' : 'POST';
+      const res = await fetch(url, {
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
       });
       const data = await res.json();
       if (data.success) {
         setShowModal(false);
+        setEditingReader(null);
         resetForm();
         loadReaders();
       } else {
@@ -79,6 +86,25 @@ export default function ReadersPage() {
     } catch (e) {
       alert('保存失败');
     }
+  };
+
+  const handleEdit = (reader: Reader) => {
+    setEditingReader(reader);
+    setFormData({
+      card_number: reader.card_number,
+      name: reader.name,
+      phone: reader.phone || '',
+      email: reader.email || '',
+      address: reader.address || '',
+      max_books: reader.max_books,
+      status: reader.status,
+    });
+    setShowModal(true);
+  };
+
+  const handleView = (reader: Reader) => {
+    setViewingReader(reader);
+    setShowDetailModal(true);
   };
 
   const addTag = async () => {
@@ -227,6 +253,22 @@ export default function ReadersPage() {
                 <span className={`badge ${reader.status === 'active' ? 'badge-success' : 'badge-danger'}`}>
                   {reader.status === 'active' ? '正常' : '停用'}
                 </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleView(reader)}
+                    className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                    title="查看详情"
+                  >
+                    <Eye className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => handleEdit(reader)}
+                    className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                    title="编辑读者"
+                  >
+                    <Edit className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </div>
           ))}
@@ -239,7 +281,7 @@ export default function ReadersPage() {
           setShowModal(false);
           setEditingReader(null);
         }}
-        title="新增读者"
+        title={editingReader ? '编辑读者' : '新增读者'}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -328,7 +370,7 @@ export default function ReadersPage() {
               取消
             </button>
             <button type="submit" className="btn btn-primary flex-1">
-              添加读者
+              {editingReader ? '保存修改' : '添加读者'}
             </button>
           </div>
         </form>
@@ -374,9 +416,100 @@ export default function ReadersPage() {
             ))}
             {(!tagReader?.tags || tagReader.tags.length === 0) && (
               <p className="text-sm text-gray-500">暂无标签</p>
-            )}
+            )}</div>
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        isOpen={showDetailModal}
+        onClose={() => {
+          setShowDetailModal(false);
+          setViewingReader(null);
+        }}
+        title="读者详情"
+      >
+        {viewingReader && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center">
+                <Users className="w-8 h-8 text-blue-600" />
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-gray-900">{viewingReader.name}</h3>
+                <p className="text-gray-500">卡号：{viewingReader.card_number}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              {viewingReader.phone && (
+                <div>
+                  <label className="text-sm text-gray-500">电话</label>
+                  <p className="font-medium text-gray-900">{viewingReader.phone}</p>
+                </div>
+              )}
+              {viewingReader.email && (
+                <div>
+                  <label className="text-sm text-gray-500">邮箱</label>
+                  <p className="font-medium text-gray-900">{viewingReader.email}</p>
+                </div>
+              )}
+              {viewingReader.address && (
+                <div className="col-span-2">
+                  <label className="text-sm text-gray-500">地址</label>
+                  <p className="font-medium text-gray-900">{viewingReader.address}</p>
+                </div>
+              )}
+              <div>
+                <label className="text-sm text-gray-500">已借数量</label>
+                <p className="font-medium text-gray-900">{viewingReader.borrowed_count}</p>
+              </div>
+              <div>
+                <label className="text-sm text-gray-500">最大借阅数</label>
+                <p className="font-medium text-gray-900">{viewingReader.max_books}</p>
+              </div>
+            </div>
+            {viewingReader.tags && viewingReader.tags.length > 0 && (
+              <div>
+                <label className="text-sm text-gray-500">标签</label>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {viewingReader.tags.map((tag) => (
+                    <span key={tag} className="badge badge-info">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-500">状态：</span>
+                <span className={`badge ${viewingReader.status === 'active' ? 'badge-success' : 'badge-danger'}`}>
+                  {viewingReader.status === 'active' ? '正常' : '停用'}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    setShowDetailModal(false);
+                    handleEdit(viewingReader);
+                  }}
+                  className="btn btn-primary"
+                >
+                  编辑
+                </button>
+                <button
+                  onClick={() => {
+                    setShowDetailModal(false);
+                    setViewingReader(null);
+                  }}
+                  className="btn btn-secondary"
+                >
+                  关闭
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );
