@@ -5,7 +5,7 @@ export async function GET() {
   try {
     const reminders = await prisma.reminder.findMany({
       include: { member: true },
-      orderBy: { createdAt: 'desc' }
+      orderBy: { sentAt: 'desc' }
     })
     return NextResponse.json(reminders)
   } catch (error) {
@@ -22,7 +22,8 @@ export async function POST(request: Request) {
         memberId: body.memberId,
         type: body.type,
         message: body.message,
-        sent: true
+        sent: true,
+        sentAt: new Date()
       },
       include: { member: true }
     })

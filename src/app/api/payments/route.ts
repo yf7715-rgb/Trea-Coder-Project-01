@@ -17,6 +17,14 @@ export async function POST(request: Request) {
   try {
     const body = await request.json()
     
+    const member = await prisma.member.findUnique({
+      where: { id: body.memberId }
+    })
+    
+    if (!member) {
+      return NextResponse.json({ error: 'Member not found' }, { status: 404 })
+    }
+
     const payment = await prisma.payment.create({
       data: {
         memberId: body.memberId,
@@ -30,11 +38,26 @@ export async function POST(request: Request) {
     })
 
     if (body.updateMember) {
+      const now = new Date()
+      const currentEnd = new Date(member.membershipEnd)
+      const extendDays = parseInt(body.extendDays || '0')
+      const addClasses = parseInt(body.addClasses || '0')
+      
+      let newMembershipEnd: Date
+      
+      if (body.type === 'classes') {
+        newMembershipEnd = currentEnd
+      } else if (currentEnd < now) {
+        newMembershipEnd = new Date(now.getTime() + extendDays * 24 * 60 * 60 * 1000)
+      } else {
+        newMembershipEnd = new Date(currentEnd.getTime() + extendDays * 24 * 60 * 60 * 1000)
+      }
+
       await prisma.member.update({
         where: { id: body.memberId },
         data: {
-          membershipEnd: new Date(body.newMembershipEnd),
-          remainingClasses: { increment: body.addClasses || 0 },
+          membershipEnd: newMembershipEnd,
+          remainingClasses: { increment: addClasses },
           status: 'active'
         }
       })

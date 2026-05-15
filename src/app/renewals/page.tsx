@@ -24,6 +24,7 @@ interface Reminder {
   type: string
   message: string
   sent: boolean
+  sentAt: Date | null
   createdAt: Date
 }
 
@@ -258,9 +259,18 @@ export default function RenewalsPage() {
       header: '上次提醒',
       render: (member: Member) => {
         const last = reminders.find(r => r.memberId === member.id)
-        return last ? (
-          <span className="text-xs text-gray-500">{formatDate(last.createdAt)}</span>
-        ) : (
+        if (last) {
+          const now = new Date()
+          const sentAt = new Date(last.sentAt || last.createdAt)
+          const diffHours = Math.floor((now.getTime() - sentAt.getTime()) / (1000 * 60 * 60))
+          return (
+            <div>
+              <span className="text-xs text-gray-600">{formatDate(sentAt)}</span>
+              <p className="text-xs text-orange-500">{diffHours < 24 ? `${diffHours}小时前` : `${Math.floor(diffHours / 24)}天前`}</p>
+            </div>
+          )
+        }
+        return (
           <span className="text-xs text-gray-400">-</span>
         )
       }
@@ -409,6 +419,9 @@ export default function RenewalsPage() {
               <p className="font-medium">{selectedMember.name}</p>
               <p className="text-sm text-gray-500">当前到期：{formatDate(selectedMember.membershipEnd)}</p>
               <p className="text-sm text-gray-500">剩余课时：{selectedMember.remainingClasses} 节</p>
+              {new Date(selectedMember.membershipEnd) < new Date() && (
+                <p className="text-sm text-red-600 mt-1">⚠️ 会员已过期</p>
+              )}
             </div>
             
             <div className="grid grid-cols-2 gap-4">
@@ -432,17 +445,19 @@ export default function RenewalsPage() {
                   <option value="classes">课时充值</option>
                 </select>
               </div>
+              {renewForm.type === 'membership' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">延长天数</label>
+                  <input
+                    type="number"
+                    className="input"
+                    value={renewForm.extendDays}
+                    onChange={(e) => setRenewForm({ ...renewForm, extendDays: parseInt(e.target.value) })}
+                  />
+                </div>
+              )}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">延长天数</label>
-                <input
-                  type="number"
-                  className="input"
-                  value={renewForm.extendDays}
-                  onChange={(e) => setRenewForm({ ...renewForm, extendDays: parseInt(e.target.value) })}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">赠送课时</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">增加课时</label>
                 <input
                   type="number"
                   className="input"
@@ -450,6 +465,34 @@ export default function RenewalsPage() {
                   onChange={(e) => setRenewForm({ ...renewForm, addClasses: parseInt(e.target.value) })}
                 />
               </div>
+            </div>
+            
+            <div className="p-4 bg-blue-50 rounded-lg">
+              <p className="text-sm font-medium text-blue-800 mb-2">续费后预览：</p>
+              {renewForm.type === 'membership' && (
+                <p className="text-sm text-blue-600">
+                  新到期日：{(() => {
+                    const now = new Date()
+                    const currentEnd = new Date(selectedMember.membershipEnd)
+                    const extendDays = parseInt(renewForm.extendDays.toString()) || 0
+                    let newEnd: Date
+                    if (currentEnd < now) {
+                      newEnd = new Date(now.getTime() + extendDays * 24 * 60 * 60 * 1000)
+                    } else {
+                      newEnd = new Date(currentEnd.getTime() + extendDays * 24 * 60 * 60 * 1000)
+                    }
+                    return formatDate(newEnd)
+                  })()}
+                </p>
+              )}
+              {renewForm.type === 'classes' && (
+                <p className="text-sm text-blue-600">
+                  到期日不变：{formatDate(selectedMember.membershipEnd)}
+                </p>
+              )}
+              <p className="text-sm text-blue-600">
+                剩余课时：{selectedMember.remainingClasses + (parseInt(renewForm.addClasses.toString()) || 0)} 节
+              </p>
             </div>
             
             <div>
