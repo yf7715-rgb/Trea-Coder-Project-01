@@ -32,6 +32,7 @@ model Member {
   trainingRecords TrainingRecord[]
   bodyMeasurements BodyMeasurement[]
   payments     Payment[]
+  reminders    Reminder[]
 }
 
 model Trainer {
@@ -140,5 +141,16 @@ model Payment {
   reminderSent Boolean    @default(false)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
+  member       Member     @relation(fields: [memberId], references: [id])
+}
+
+model Reminder {
+  id           String     @id @default(cuid())
+  memberId     String
+  type         String
+  message      String
+  sent         Boolean    @default(false)
+  sentAt       DateTime?
+  createdAt    DateTime   @default(now())
   member       Member     @relation(fields: [memberId], references: [id])
 }

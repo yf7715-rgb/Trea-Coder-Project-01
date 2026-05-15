@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Users, CalendarCheck, TrendingUp, DollarSign, Activity } from 'lucide-react'
+import { Users, CalendarCheck, TrendingUp, DollarSign, Activity, AlertTriangle, RefreshCw } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts'
 
 interface Member {
@@ -13,6 +13,15 @@ interface Member {
 interface Booking {
   id: string
   createdAt: Date
+  checkInTime: Date | null
+  status: string
+  schedule: { date: Date }
+}
+
+interface Payment {
+  id: string
+  amount: number
+  paymentDate: Date
   status: string
 }
 
@@ -24,8 +33,10 @@ interface Schedule {
 export default function ReportsPage() {
   const [members, setMembers] = useState<Member[]>([])
   const [bookings, setBookings] = useState<Booking[]>([])
+  const [payments, setPayments] = useState<Payment[]>([])
   const [schedules, setSchedules] = useState<Schedule[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     fetchData()
@@ -33,19 +44,30 @@ export default function ReportsPage() {
 
   const fetchData = async () => {
     try {
-      const [membersRes, bookingsRes, schedulesRes] = await Promise.all([
+      setError(null)
+      const [membersRes, bookingsRes, paymentsRes, schedulesRes] = await Promise.all([
         fetch('/api/members'),
         fetch('/api/bookings'),
+        fetch('/api/payments'),
         fetch('/api/schedules')
       ])
+      
+      if (!membersRes.ok || !bookingsRes.ok || !paymentsRes.ok || !schedulesRes.ok) {
+        throw new Error('Failed to fetch data')
+      }
+      
       const membersData = await membersRes.json()
       const bookingsData = await bookingsRes.json()
+      const paymentsData = await paymentsRes.json()
       const schedulesData = await schedulesRes.json()
+      
       setMembers(membersData)
       setBookings(bookingsData)
+      setPayments(paymentsData)
       setSchedules(schedulesData)
     } catch (error) {
       console.error('Failed to fetch data:', error)
+      setError('数据加载失败，请刷新页面重试')
     } finally {
       setLoading(false)
     }
@@ -53,9 +75,13 @@ export default function ReportsPage() {
 
   const thisMonth = new Date()
   thisMonth.setDate(1)
+  
   const thisMonthMembers = members.filter(m => new Date(m.createdAt) >= thisMonth)
-  const thisMonthBookings = bookings.filter(b => new Date(b.createdAt) >= thisMonth)
-  const checkedInBookings = bookings.filter(b => b.status === 'checkedIn')
+  const thisMonthBookings = bookings.filter(b => new Date(b.schedule?.date || b.createdAt) >= thisMonth)
+  const checkedInBookings = bookings.filter(b => b.status === 'checkedIn' && new Date(b.checkInTime || b.createdAt) >= thisMonth)
+  const thisMonthRevenue = payments
+    .filter(p => new Date(p.paymentDate) >= thisMonth && p.status === 'paid')
+    .reduce((sum, p) => sum + p.amount, 0)
 
   const getMonthlyData = () => {
     const data = []
@@ -71,14 +97,29 @@ export default function ReportsPage() {
       }).length
       
       const monthBookings = bookings.filter(b => {
-        const created = new Date(b.createdAt)
-        return created >= monthStart && created <= monthEnd
+        const scheduleDate = new Date(b.schedule?.date || b.createdAt)
+        return scheduleDate >= monthStart && scheduleDate <= monthEnd
       }).length
+      
+      const monthCheckins = bookings.filter(b => {
+        if (b.status !== 'checkedIn') return false
+        const checkinDate = new Date(b.checkInTime || b.createdAt)
+        return checkinDate >= monthStart && checkinDate <= monthEnd
+      }).length
+      
+      const monthRevenue = payments
+        .filter(p => {
+          const paymentDate = new Date(p.paymentDate)
+          return paymentDate >= monthStart && paymentDate <= monthEnd && p.status === 'paid'
+        })
+        .reduce((sum, p) => sum + p.amount, 0)
 
       data.push({
         month: date.toLocaleDateString('zh-CN', { month: 'short' }),
         新增会员: monthMembers,
-        预约数量: monthBookings
+        课程排期: monthBookings,
+        实际签到: monthCheckins,
+        收入: monthRevenue
       })
     }
     return data
@@ -93,27 +134,53 @@ export default function ReportsPage() {
       const nextDay = new Date(date)
       nextDay.setDate(nextDay.getDate() + 1)
       
-      const dayBookings = bookings.filter(b => {
-        const created = new Date(b.createdAt)
-        return created >= date && created < nextDay
+      const dayCheckins = bookings.filter(b => {
+        if (b.status !== 'checkedIn') return false
+        const checkinDate = new Date(b.checkInTime || b.createdAt)
+        return checkinDate >= date && checkinDate < nextDay
       }).length
 
       data.push({
         日期: date.toLocaleDateString('zh-CN', { weekday: 'short' }),
-        签到数: dayBookings
+        签到数: dayCheckins
       })
     }
     return data
   }
 
-  const attendanceRate = bookings.length > 0 
-    ? Math.round((checkedInBookings.length / bookings.length) * 100) 
+  const attendanceRate = thisMonthBookings.length > 0 
+    ? Math.round((checkedInBookings.length / thisMonthBookings.length) * 100) 
     : 0
 
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center h-64">
+        <AlertTriangle className="w-12 h-12 text-red-500 mb-4" />
+        <p className="text-gray-600 mb-4">{error}</p>
+        <button onClick={fetchData} className="btn btn-primary flex items-center gap-2">
+          <RefreshCw size={16} />
+          重新加载
+        </button>
+      </div>
+    )
+  }
+
+  const hasData = members.length > 0 || bookings.length > 0 || payments.length > 0
+
+  if (!hasData) {
+    return (
+      <div className="flex flex-col items-center justify-center h-64">
+        <Activity className="w-12 h-12 text-gray-400 mb-4" />
+        <p className="text-gray-500 mb-2">暂无经营数据</p>
+        <p className="text-sm text-gray-400">添加会员、预约和支付记录后将显示统计数据</p>
       </div>
     )
   }
@@ -145,11 +212,11 @@ export default function ReportsPage() {
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">总预约数</p>
-              <p className="text-3xl font-bold text-gray-900 mt-1">{bookings.length}</p>
+              <p className="text-sm text-gray-500">本月签到</p>
+              <p className="text-3xl font-bold text-gray-900 mt-1">{checkedInBookings.length}</p>
               <p className="text-sm text-green-600 mt-2">
-                <TrendingUp size={14} className="inline mr-1" />
-                本月 {thisMonthBookings.length} 次
+                <CalendarCheck size={14} className="inline mr-1" />
+                签到率 {attendanceRate}%
               </p>
             </div>
             <div className="w-12 h-12 rounded-xl bg-green-100 flex items-center justify-center">
@@ -161,14 +228,14 @@ export default function ReportsPage() {
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-sm text-gray-500">签到率</p>
-              <p className="text-3xl font-bold text-gray-900 mt-1">{attendanceRate}%</p>
+              <p className="text-sm text-gray-500">本月收入</p>
+              <p className="text-3xl font-bold text-gray-900 mt-1">¥{thisMonthRevenue.toFixed(0)}</p>
               <p className="text-sm text-gray-500 mt-2">
-                已签到 {checkedInBookings.length} 次
+                共 {payments.filter(p => new Date(p.paymentDate) >= thisMonth).length} 笔
               </p>
             </div>
-            <div className="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center">
-              <Activity className="w-6 h-6 text-purple-600" />
+            <div className="w-12 h-12 rounded-xl bg-orange-100 flex items-center justify-center">
+              <DollarSign className="w-6 h-6 text-orange-600" />
             </div>
           </div>
         </div>
@@ -182,8 +249,8 @@ export default function ReportsPage() {
                 已排课程总数
               </p>
             </div>
-            <div className="w-12 h-12 rounded-xl bg-orange-100 flex items-center justify-center">
-              <DollarSign className="w-6 h-6 text-orange-600" />
+            <div className="w-12 h-12 rounded-xl bg-purple-100 flex items-center justify-center">
+              <Activity className="w-6 h-6 text-purple-600" />
             </div>
           </div>
         </div>
@@ -191,7 +258,7 @@ export default function ReportsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">月度趋势</h2>
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">月度签到趋势</h2>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={getMonthlyData()}>
@@ -208,7 +275,7 @@ export default function ReportsPage() {
                 />
                 <Line 
                   type="monotone" 
-                  dataKey="预约数量" 
+                  dataKey="实际签到" 
                   stroke="#22c55e" 
                   strokeWidth={2}
                   dot={{ fill: '#22c55e' }}
@@ -218,6 +285,27 @@ export default function ReportsPage() {
           </div>
         </div>
 
+        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+          <h2 className="text-lg font-semibold text-gray-900 mb-4">月度收入趋势</h2>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={getMonthlyData()}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                <XAxis dataKey="month" stroke="#9ca3af" fontSize={12} />
+                <YAxis stroke="#9ca3af" fontSize={12} />
+                <Tooltip formatter={(value) => `¥${value}`} />
+                <Bar 
+                  dataKey="收入" 
+                  fill="#f59e0b" 
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">本周签到趋势</h2>
           <div className="h-64">
@@ -236,9 +324,6 @@ export default function ReportsPage() {
             </ResponsiveContainer>
           </div>
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
           <h2 className="text-lg font-semibold text-gray-900 mb-4">会员状态分布</h2>
           <div className="space-y-4">

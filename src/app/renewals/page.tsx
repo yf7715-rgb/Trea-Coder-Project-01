@@ -1,9 +1,10 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Bell, Calendar, Phone, Mail, AlertTriangle } from 'lucide-react'
+import { Bell, Calendar, Phone, Mail, AlertTriangle, Check, CreditCard, X } from 'lucide-react'
 import DataTable from '@/components/DataTable'
 import { formatDate } from '@/lib/utils'
+import Modal from '@/components/Modal'
 
 interface Member {
   id: string
@@ -17,9 +18,30 @@ interface Member {
   status: string
 }
 
+interface Reminder {
+  id: string
+  memberId: string
+  type: string
+  message: string
+  sent: boolean
+  createdAt: Date
+}
+
 export default function RenewalsPage() {
   const [members, setMembers] = useState<Member[]>([])
+  const [reminders, setReminders] = useState<Reminder[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [showRenewModal, setShowRenewModal] = useState(false)
+  const [selectedMember, setSelectedMember] = useState<Member | null>(null)
+  const [processing, setProcessing] = useState(false)
+  const [renewForm, setRenewForm] = useState({
+    amount: '',
+    type: 'membership',
+    addClasses: 0,
+    extendDays: 30,
+    description: ''
+  })
 
   useEffect(() => {
     fetchData()
@@ -27,11 +49,23 @@ export default function RenewalsPage() {
 
   const fetchData = async () => {
     try {
-      const res = await fetch('/api/members')
-      const data = await res.json()
-      setMembers(data)
+      setError(null)
+      const [membersRes, remindersRes] = await Promise.all([
+        fetch('/api/members'),
+        fetch('/api/reminders')
+      ])
+      
+      if (!membersRes.ok || !remindersRes.ok) {
+        throw new Error('Failed to fetch data')
+      }
+      
+      const membersData = await membersRes.json()
+      const remindersData = await remindersRes.json()
+      setMembers(membersData)
+      setReminders(remindersData)
     } catch (error) {
-      console.error('Failed to fetch members:', error)
+      console.error('Failed to fetch data:', error)
+      setError('数据加载失败，请刷新页面重试')
     } finally {
       setLoading(false)
     }
@@ -60,6 +94,85 @@ export default function RenewalsPage() {
   const expiring30Days = getExpiringMembers(30)
   const expired = getExpiredMembers()
   const lowClasses = getLowClassMembers()
+
+  const handleSendReminder = async (member: Member, type: string) => {
+    try {
+      const messages: Record<string, string> = {
+        expiry: `您好 ${member.name}，您的会员即将于 ${formatDate(member.membershipEnd)} 到期，请及时续费`,
+        classes: `您好 ${member.name}，您的剩余课时不足 5 节，请及时充值`
+      }
+
+      const res = await fetch('/api/reminders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          memberId: member.id,
+          type,
+          message: messages[type] || '请及时续费'
+        })
+      })
+
+      if (res.ok) {
+        await fetchData()
+        alert('提醒发送成功')
+      }
+    } catch (error) {
+      console.error('Failed to send reminder:', error)
+      alert('提醒发送失败')
+    }
+  }
+
+  const handleRenew = async (member: Member) => {
+    setSelectedMember(member)
+    const end = new Date(member.membershipEnd)
+    const now = new Date()
+    const extendDays = end < now ? 30 : Math.ceil((end.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)) + 30
+    
+    setRenewForm({
+      amount: member.membershipType === '年卡' ? '2999' : member.membershipType === '季卡' ? '899' : '299',
+      type: 'membership',
+      addClasses: 0,
+      extendDays,
+      description: `${member.name} 续费 ${member.membershipType}`
+    })
+    setShowRenewModal(true)
+  }
+
+  const handleSubmitRenew = async () => {
+    if (!selectedMember) return
+
+    try {
+      setProcessing(true)
+      const newEndDate = new Date(selectedMember.membershipEnd)
+      newEndDate.setDate(newEndDate.getDate() + parseInt(renewForm.extendDays.toString()))
+
+      const res = await fetch('/api/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          memberId: selectedMember.id,
+          amount: parseFloat(renewForm.amount),
+          type: renewForm.type,
+          description: renewForm.description,
+          updateMember: true,
+          newMembershipEnd: newEndDate.toISOString(),
+          addClasses: parseInt(renewForm.addClasses.toString()) || 0
+        })
+      })
+
+      if (res.ok) {
+        await fetchData()
+        setShowRenewModal(false)
+        setSelectedMember(null)
+        alert('续费成功')
+      }
+    } catch (error) {
+      console.error('Failed to renew:', error)
+      alert('续费失败')
+    } finally {
+      setProcessing(false)
+    }
+  }
 
   const columns = [
     {
@@ -141,12 +254,37 @@ export default function RenewalsPage() {
       )
     },
     {
+      key: 'lastReminder',
+      header: '上次提醒',
+      render: (member: Member) => {
+        const last = reminders.find(r => r.memberId === member.id)
+        return last ? (
+          <span className="text-xs text-gray-500">{formatDate(last.createdAt)}</span>
+        ) : (
+          <span className="text-xs text-gray-400">-</span>
+        )
+      }
+    },
+    {
       key: 'actions',
       header: '操作',
       render: (member: Member) => (
-        <button className="p-1.5 rounded-lg bg-primary-50 text-primary-600 hover:bg-primary-100">
-          <Bell size={16} />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => handleSendReminder(member, 'expiry')}
+            className="p-1.5 rounded-lg bg-primary-50 text-primary-600 hover:bg-primary-100"
+            title="发送续费提醒"
+          >
+            <Bell size={16} />
+          </button>
+          <button
+            onClick={() => handleRenew(member)}
+            className="p-1.5 rounded-lg bg-green-50 text-green-600 hover:bg-green-100"
+            title="续费登记"
+          >
+            <CreditCard size={16} />
+          </button>
+        </div>
       )
     }
   ]
@@ -155,6 +293,18 @@ export default function RenewalsPage() {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center h-64">
+        <AlertTriangle className="w-12 h-12 text-red-500 mb-4" />
+        <p className="text-gray-600 mb-4">{error}</p>
+        <button onClick={fetchData} className="btn btn-primary">
+          重新加载
+        </button>
       </div>
     )
   }
@@ -215,23 +365,124 @@ export default function RenewalsPage() {
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">需要续费的会员</h2>
-        <DataTable
-          data={[...expired, ...expiring7Days, ...expiring30Days].filter((v, i, a) => a.findIndex(t => t.id === v.id) === i)}
-          columns={columns}
-          searchKeys={['name', 'phone', 'memberNumber'] as const}
-          pageSize={10}
-        />
+        {[...expired, ...expiring7Days, ...expiring30Days].filter((v, i, a) => a.findIndex(t => t.id === v.id) === i).length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-12 text-gray-500">
+            <Check className="w-12 h-12 text-green-500 mb-4" />
+            <p>暂无需要续费的会员</p>
+          </div>
+        ) : (
+          <DataTable
+            data={[...expired, ...expiring7Days, ...expiring30Days].filter((v, i, a) => a.findIndex(t => t.id === v.id) === i)}
+            columns={columns}
+            searchKeys={['name', 'phone', 'memberNumber']}
+            pageSize={10}
+          />
+        )}
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">课时不足的会员 (≤5节)</h2>
-        <DataTable
-          data={lowClasses}
-          columns={columns}
-          searchKeys={['name', 'phone', 'memberNumber'] as const}
-          pageSize={10}
-        />
+        {lowClasses.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-12 text-gray-500">
+            <Check className="w-12 h-12 text-green-500 mb-4" />
+            <p>所有会员课时充足</p>
+          </div>
+        ) : (
+          <DataTable
+            data={lowClasses}
+            columns={columns}
+            searchKeys={['name', 'phone', 'memberNumber']}
+            pageSize={10}
+          />
+        )}
       </div>
+
+      <Modal
+        isOpen={showRenewModal}
+        onClose={() => setShowRenewModal(false)}
+        title="续费登记"
+        size="md"
+      >
+        {selectedMember && (
+          <div className="space-y-4">
+            <div className="p-4 bg-gray-50 rounded-lg">
+              <p className="font-medium">{selectedMember.name}</p>
+              <p className="text-sm text-gray-500">当前到期：{formatDate(selectedMember.membershipEnd)}</p>
+              <p className="text-sm text-gray-500">剩余课时：{selectedMember.remainingClasses} 节</p>
+            </div>
+            
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">续费金额 (元)</label>
+                <input
+                  type="number"
+                  className="input"
+                  value={renewForm.amount}
+                  onChange={(e) => setRenewForm({ ...renewForm, amount: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">续费类型</label>
+                <select
+                  className="input"
+                  value={renewForm.type}
+                  onChange={(e) => setRenewForm({ ...renewForm, type: e.target.value })}
+                >
+                  <option value="membership">会员续费</option>
+                  <option value="classes">课时充值</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">延长天数</label>
+                <input
+                  type="number"
+                  className="input"
+                  value={renewForm.extendDays}
+                  onChange={(e) => setRenewForm({ ...renewForm, extendDays: parseInt(e.target.value) })}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">赠送课时</label>
+                <input
+                  type="number"
+                  className="input"
+                  value={renewForm.addClasses}
+                  onChange={(e) => setRenewForm({ ...renewForm, addClasses: parseInt(e.target.value) })}
+                />
+              </div>
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">备注</label>
+              <textarea
+                className="input"
+                rows={2}
+                value={renewForm.description}
+                onChange={(e) => setRenewForm({ ...renewForm, description: e.target.value })}
+              />
+            </div>
+            
+            <div className="flex justify-end gap-3 pt-4 border-t">
+              <button
+                type="button"
+                onClick={() => setShowRenewModal(false)}
+                className="btn btn-secondary"
+                disabled={processing}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={handleSubmitRenew}
+                className="btn btn-primary"
+                disabled={processing}
+              >
+                {processing ? '处理中...' : '确认续费'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }
