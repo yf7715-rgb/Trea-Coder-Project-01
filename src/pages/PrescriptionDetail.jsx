@@ -12,13 +12,6 @@ const statusIconMap = {
   dispensed: Package
 }
 
-const statusLabelMap = {
-  pending: '提交审核',
-  approved: '审核通过',
-  rejected: '退回修改',
-  dispensed: '确认发药'
-}
-
 export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmacist', onUpdate }) {
   const [prescription, setPrescription] = useState(null)
   const [patient, setPatient] = useState(null)
@@ -150,7 +143,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
     }
     setProcessing(true)
     try {
-      await api.resubmitPrescription(id, editItems, editDiagnosis, 'D001')
+      await api.resubmitPrescription(id, editItems, editDiagnosis, prescription.doctorId)
       setSuccessMessage('处方已重新提交审核')
       setTimeout(() => setSuccessMessage(''), 3000)
       setIsEditing(false)
@@ -607,7 +600,7 @@ export default function PrescriptionDetail({ id, onBack, currentRole = 'pharmaci
                   <div style={{ flex: 1, paddingTop: '4px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
                       <span style={{ fontWeight: 500, color: '#333' }}>
-                        {statusLabelMap[item.status] || item.status}
+                        {item.label || statusInfo.label || item.status}
                       </span>
                       <span style={{ fontSize: '12px', color: '#999' }}>{item.time}</span>
                     </div>

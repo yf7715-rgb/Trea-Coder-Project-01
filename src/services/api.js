@@ -224,7 +224,7 @@ export const api = {
               auditRemark: remark || '审核通过',
               timeline: [
                 ...prescriptionData[index].timeline,
-                { status: 'approved', time: now, operator: pharmacistId, remark: remark || '药师审核通过' }
+                { status: 'approved', time: now, operator: pharmacistId, label: '审核通过', remark: remark || '药师审核通过' }
               ]
             }
             resolve(prescriptionData[index])
@@ -254,7 +254,7 @@ export const api = {
               rejectSuggestion: suggestion,
               timeline: [
                 ...prescriptionData[index].timeline,
-                { status: 'rejected', time: now, operator: pharmacistId, remark: reason }
+                { status: 'rejected', time: now, operator: pharmacistId, label: '退回修改', remark: reason }
               ]
             }
 
@@ -294,7 +294,7 @@ export const api = {
               dispensedAt: now,
               timeline: [
                 ...prescriptionData[index].timeline,
-                { status: 'dispensed', time: now, operator: dispenserId, remark: '药房确认发药' }
+                { status: 'dispensed', time: now, operator: dispenserId, label: '确认发药', remark: '药房确认发药' }
               ]
             }
             resolve(prescriptionData[index])
@@ -330,7 +330,7 @@ export const api = {
               rejectSuggestion: undefined,
               timeline: [
                 ...prescriptionData[index].timeline,
-                { status: 'pending', time: now, operator: doctorId, remark: '医生修改后重新提交审核' }
+                { status: 'pending', time: now, operator: doctorId, label: '重新提交', remark: '医生修改后重新提交审核' }
               ]
             }
             resolve(prescriptionData[index])

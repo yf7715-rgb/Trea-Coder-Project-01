@@ -3,7 +3,7 @@ import { FileText, Clock, CheckCircle, XCircle, Package, Activity, ArrowRight, A
 import { api } from '../services/api'
 import Loading from '../components/Loading'
 
-export default function Dashboard({ onViewPrescription }) {
+export default function Dashboard({ onViewPrescription, refreshKey = 0 }) {
   const [stats, setStats] = useState(null)
   const [recentPrescriptions, setRecentPrescriptions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -11,7 +11,7 @@ export default function Dashboard({ onViewPrescription }) {
 
   useEffect(() => {
     loadData()
-  }, [])
+  }, [refreshKey])
 
   const loadData = async () => {
     setLoading(true)
@@ -172,29 +172,7 @@ export default function Dashboard({ onViewPrescription }) {
         )}
       </div>
 
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-        gap: '12px',
-        marginTop: '20px'
-      }}>
-        <div style={{
-          backgroundColor: '#fff',
-          borderRadius: '8px',
-          padding: '16px',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.06)'
-        }}>
-          <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#333', marginBottom: '12px' }}>
-            系统使用说明
-          </h4>
-          <ul style={{ margin: 0, paddingLeft: '18px', color: '#666', fontSize: '12px', lineHeight: 2 }}>
-            <li>点击顶部按钮切换药师/医生角色</li>
-            <li>药师可审核处方、确认发药</li>
-            <li>系统自动检测过敏史和用药禁忌</li>
-            <li>医生可查看退回处方并修改后重新提交</li>
-          </ul>
-        </div>
-      </div>
+
     </div>
   )
 }

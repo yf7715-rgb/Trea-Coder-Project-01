@@ -9,6 +9,7 @@ export default function App() {
   const [selectedPrescription, setSelectedPrescription] = useState(null)
   const [currentRole, setCurrentRole] = useState('pharmacist')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [dataRefreshKey, setDataRefreshKey] = useState(0)
 
   useEffect(() => {
     if (selectedPrescription) {
@@ -43,6 +44,7 @@ export default function App() {
   }
 
   const handlePrescriptionUpdate = () => {
+    setDataRefreshKey(prev => prev + 1)
   }
 
   return (
@@ -209,11 +211,18 @@ export default function App() {
       <div style={{ flex: 1, overflow: 'auto', paddingTop: '56px' }}>
         <div style={{ padding: '16px', maxWidth: '1200px', margin: '0 auto' }}>
           {currentPage === 'dashboard' && (
-            <Dashboard onViewPrescription={handleViewPrescription} />
+            <Dashboard
+              onViewPrescription={handleViewPrescription}
+              refreshKey={dataRefreshKey}
+            />
           )}
 
           {currentPage === 'prescriptions' && !selectedPrescription && (
-            <PrescriptionList onView={handleViewPrescription} currentRole={currentRole} />
+            <PrescriptionList
+              onView={handleViewPrescription}
+              currentRole={currentRole}
+              refreshKey={dataRefreshKey}
+            />
           )}
 
           {currentPage === 'prescriptions' && selectedPrescription && (

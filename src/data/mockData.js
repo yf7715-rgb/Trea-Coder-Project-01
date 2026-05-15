@@ -146,7 +146,7 @@ export let prescriptions = [
     diagnosis: '上呼吸道感染、高血压',
     warnings: [],
     timeline: [
-      { status: 'pending', time: '2026-05-14 09:30:00', operator: 'D001', remark: '医生开方提交' }
+      { status: 'pending', time: '2026-05-14 09:30:00', operator: 'D001', label: '提交审核', remark: '医生开方提交' }
     ],
     version: 1
   },
@@ -165,7 +165,7 @@ export let prescriptions = [
     diagnosis: '支气管哮喘急性发作',
     warnings: [],
     timeline: [
-      { status: 'pending', time: '2026-05-14 10:15:00', operator: 'D002', remark: '医生开方提交' }
+      { status: 'pending', time: '2026-05-14 10:15:00', operator: 'D002', label: '提交审核', remark: '医生开方提交' }
     ],
     version: 1
   },
@@ -185,8 +185,8 @@ export let prescriptions = [
     diagnosis: '高血压2级、2型糖尿病',
     warnings: [],
     timeline: [
-      { status: 'pending', time: '2026-05-13 14:20:00', operator: 'D001', remark: '医生开方提交' },
-      { status: 'approved', time: '2026-05-13 14:45:00', operator: 'PH001', remark: '药师审核通过' }
+      { status: 'pending', time: '2026-05-13 14:20:00', operator: 'D001', label: '提交审核', remark: '医生开方提交' },
+      { status: 'approved', time: '2026-05-13 14:45:00', operator: 'PH001', label: '审核通过', remark: '药师审核通过' }
     ],
     version: 1
   },
@@ -207,8 +207,8 @@ export let prescriptions = [
     diagnosis: '支气管炎',
     warnings: [],
     timeline: [
-      { status: 'pending', time: '2026-05-13 11:00:00', operator: 'D001', remark: '医生开方提交' },
-      { status: 'rejected', time: '2026-05-13 11:30:00', operator: 'PH002', remark: '患者有青霉素过敏史，阿莫西林禁用' }
+      { status: 'pending', time: '2026-05-13 11:00:00', operator: 'D001', label: '提交审核', remark: '医生开方提交' },
+      { status: 'rejected', time: '2026-05-13 11:30:00', operator: 'PH002', label: '退回修改', remark: '患者有青霉素过敏史，阿莫西林禁用' }
     ],
     version: 1
   },
@@ -229,9 +229,9 @@ export let prescriptions = [
     diagnosis: '慢性胃炎',
     warnings: [],
     timeline: [
-      { status: 'pending', time: '2026-05-12 08:45:00', operator: 'D001', remark: '医生开方提交' },
-      { status: 'approved', time: '2026-05-12 09:15:00', operator: 'PH001', remark: '药师审核通过' },
-      { status: 'dispensed', time: '2026-05-12 09:30:00', operator: 'PH002', remark: '药房确认发药' }
+      { status: 'pending', time: '2026-05-12 08:45:00', operator: 'D001', label: '提交审核', remark: '医生开方提交' },
+      { status: 'approved', time: '2026-05-12 09:15:00', operator: 'PH001', label: '审核通过', remark: '药师审核通过' },
+      { status: 'dispensed', time: '2026-05-12 09:30:00', operator: 'PH002', label: '确认发药', remark: '药房确认发药' }
     ],
     version: 1
   }

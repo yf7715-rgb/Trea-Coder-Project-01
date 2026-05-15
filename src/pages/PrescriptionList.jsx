@@ -5,7 +5,7 @@ import Loading from '../components/Loading'
 import EmptyState from '../components/EmptyState'
 import StatusTag from '../components/StatusTag'
 
-export default function PrescriptionList({ onView, currentRole = 'pharmacist' }) {
+export default function PrescriptionList({ onView, currentRole = 'pharmacist', refreshKey = 0 }) {
   const [prescriptions, setPrescriptions] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -13,7 +13,7 @@ export default function PrescriptionList({ onView, currentRole = 'pharmacist' })
 
   useEffect(() => {
     loadData()
-  }, [activeTab])
+  }, [activeTab, refreshKey])
 
   const loadData = async () => {
     setLoading(true)
@@ -181,7 +181,7 @@ export default function PrescriptionList({ onView, currentRole = 'pharmacist' })
                   fontSize: '12px',
                   color: '#cf1322'
                 }}>
-                  ⚠️ 此处方已被退回，请修改后重新提交
+                  ⚠️ {p.rejectReason || '已被退回，请修改后重新提交'}
                 </div>
               )}
             </div>
