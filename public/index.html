@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>施工现场安全巡查系统</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <span class="logo-icon">🏗️</span>
+                    <h1>施工现场安全巡查系统</h1>
+                </div>
+                <div class="user-info">
+                    <select id="currentUser" class="user-select">
+                    </select>
+                </div>
+            </div>
+        </header>
+
+        <nav class="sidebar">
+            <ul class="nav-menu">
+                <li class="nav-item active" data-page="dashboard">
+                    <span class="nav-icon">📊</span>
+                    <span class="nav-text">数据概览</span>
+                </li>
+                <li class="nav-item" data-page="plans">
+                    <span class="nav-icon">📋</span>
+                    <span class="nav-text">巡查计划</span>
+                </li>
+                <li class="nav-item" data-page="hazards">
+                    <span class="nav-icon">⚠️</span>
+                    <span class="nav-text">隐患管理</span>
+                </li>
+                <li class="nav-item" data-page="overdue">
+                    <span class="nav-icon">🔴</span>
+                    <span class="nav-text">逾期提醒</span>
+                </li>
+            </ul>
+        </nav>
+
+        <main class="main-content">
+            <div id="page-dashboard" class="page active">
+                <div class="page-header">
+                    <h2>数据概览</h2>
+                    <p class="page-subtitle">实时监控施工现场安全状况</p>
+                </div>
+                
+                <div class="stats-grid">
+                    <div class="stat-card total">
+                        <div class="stat-icon">📋</div>
+                        <div class="stat-content">
+                            <div class="stat-value" id="stat-total">0</div>
+                            <div class="stat-label">隐患总数</div>
+                        </div>
+                    </div>
+                    <div class="stat-card rectifying">
+                        <div class="stat-icon">🔧</div>
+                        <div class="stat-content">
+                            <div class="stat-value" id="stat-rectifying">0</div>
+                            <div class="stat-label">整改中</div>
+                        </div>
+                    </div>
+                    <div class="stat-card reviewing">
+                        <div class="stat-icon">🔍</div>
+                        <div class="stat-content">
+                            <div class="stat-value" id="stat-reviewing">0</div>
+                            <div class="stat-label">待复验</div>
+                        </div>
+                    </div>
+                    <div class="stat-card overdue">
+                        <div class="stat-icon">⏰</div>
+                        <div class="stat-content">
+                            <div class="stat-value" id="stat-overdue">0</div>
+                            <div class="stat-label">逾期未整改</div>
+                        </div>
+                    </div>
+                    <div class="stat-card closed">
+                        <div class="stat-icon">✅</div>
+                        <div class="stat-content">
+                            <div class="stat-value" id="stat-closed">0</div>
+                            <div class="stat-label">已闭环</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="risk-overview">
+                    <h3>风险等级分布</h3>
+                    <div class="risk-bars">
+                        <div class="risk-bar-item">
+                            <div class="risk-bar-label">高风险</div>
+                            <div class="risk-bar-wrapper">
+                                <div class="risk-bar high" id="risk-high" style="width: 0%"></div>
+                            </div>
+                            <div class="risk-bar-value" id="risk-high-value">0</div>
+                        </div>
+                        <div class="risk-bar-item">
+                            <div class="risk-bar-label">中风险</div>
+                            <div class="risk-bar-wrapper">
+                                <div class="risk-bar medium" id="risk-medium" style="width: 0%"></div>
+                            </div>
+                            <div class="risk-bar-value" id="risk-medium-value">0</div>
+                        </div>
+                        <div class="risk-bar-item">
+                            <div class="risk-bar-label">低风险</div>
+                            <div class="risk-bar-wrapper">
+                                <div class="risk-bar low" id="risk-low" style="width: 0%"></div>
+                            </div>
+                            <div class="risk-bar-value" id="risk-low-value">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="recent-hazards">
+                    <h3>最近隐患</h3>
+                    <div class="table-container">
+                        <div id="recent-hazards-list" class="hazards-list">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="page-plans" class="page">
+                <div class="page-header">
+                    <div class="header-left">
+                        <h2>巡查计划</h2>
+                        <p class="page-subtitle">管理安全巡查工作计划</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="showPlanModal()">
+                        <span>+</span> 新建计划
+                    </button>
+                </div>
+
+                <div class="filters">
+                    <div class="filter-item">
+                        <label>状态</label>
+                        <select id="plan-status-filter" class="filter-select">
+                            <option value="">全部</option>
+                            <option value="pending">待执行</option>
+                            <option value="completed">已完成</option>
+                        </select>
+                    </div>
+                    <div class="filter-item">
+                        <label>区域</label>
+                        <input type="text" id="plan-area-filter" class="filter-input" placeholder="搜索区域...">
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <div id="plans-list" class="plans-list">
+                    </div>
+                </div>
+            </div>
+
+            <div id="page-hazards" class="page">
+                <div class="page-header">
+                    <div class="header-left">
+                        <h2>隐患管理</h2>
+                        <p class="page-subtitle">上报、整改、复验安全隐患</p>
+                    </div>
+                    <button class="btn btn-primary" onclick="showHazardModal()">
+                        <span>+</span> 上报隐患
+                    </button>
+                </div>
+
+                <div class="filters">
+                    <div class="filter-item">
+                        <label>状态</label>
+                        <select id="hazard-status-filter" class="filter-select">
+                            <option value="">全部</option>
+                            <option value="rectifying">整改中</option>
+                            <option value="pending_review">待复验</option>
+                            <option value="closed">已闭环</option>
+                            <option value="overdue">逾期</option>
+                        </select>
+                    </div>
+                    <div class="filter-item">
+                        <label>风险等级</label>
+                        <select id="hazard-risk-filter" class="filter-select">
+                            <option value="">全部</option>
+                            <option value="high">高风险</option>
+                            <option value="medium">中风险</option>
+                            <option value="low">低风险</option>
+                        </select>
+                    </div>
+                    <div class="filter-item">
+                        <label>责任人</label>
+                        <select id="hazard-person-filter" class="filter-select">
+                            <option value="">全部</option>
+                        </select>
+                    </div>
+                    <div class="filter-item">
+                        <label>区域</label>
+                        <input type="text" id="hazard-area-filter" class="filter-input" placeholder="搜索区域...">
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <div id="hazards-list" class="hazards-list">
+                    </div>
+                </div>
+            </div>
+
+            <div id="page-overdue" class="page">
+                <div class="page-header">
+                    <h2>逾期提醒</h2>
+                    <p class="page-subtitle">逾期未整改的安全隐患</p>
+                </div>
+
+                <div class="alert-warning">
+                    <span class="alert-icon">⚠️</span>
+                    <div class="alert-content">
+                        <h4>重要提醒</h4>
+                        <p>以下隐患已超过整改期限，请督促相关责任人立即整改！</p>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <div id="overdue-list" class="hazards-list">
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="plan-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="plan-modal-title">新建巡查计划</h3>
+                <button class="modal-close" onclick="closeModal('plan-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="plan-form">
+                    <input type="hidden" id="plan-id">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>计划标题 <span class="required">*</span></label>
+                            <input type="text" id="plan-title" required placeholder="请输入计划标题">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>检查区域 <span class="required">*</span></label>
+                            <input type="text" id="plan-area" required placeholder="请输入检查区域">
+                        </div>
+                        <div class="form-group">
+                            <label>计划日期 <span class="required">*</span></label>
+                            <input type="date" id="plan-date" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>检查人 <span class="required">*</span></label>
+                            <select id="plan-inspector" required></select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>描述</label>
+                        <textarea id="plan-description" rows="3" placeholder="请输入检查内容描述"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('plan-modal')">取消</button>
+                <button class="btn btn-primary" onclick="savePlan()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="hazard-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="hazard-modal-title">上报安全隐患</h3>
+                <button class="modal-close" onclick="closeModal('hazard-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="hazard-form">
+                    <input type="hidden" id="hazard-id">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>隐患标题 <span class="required">*</span></label>
+                            <input type="text" id="hazard-title" required placeholder="请输入隐患标题">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>所在区域 <span class="required">*</span></label>
+                            <input type="text" id="hazard-area" required placeholder="请输入隐患所在区域">
+                        </div>
+                        <div class="form-group">
+                            <label>风险等级 <span class="required">*</span></label>
+                            <select id="hazard-risk-level" required>
+                                <option value="high">高风险</option>
+                                <option value="medium">中风险</option>
+                                <option value="low">低风险</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>发现人 <span class="required">*</span></label>
+                            <select id="hazard-discoverer" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>发现日期 <span class="required">*</span></label>
+                            <input type="date" id="hazard-discover-date" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>整改责任人 <span class="required">*</span></label>
+                            <select id="hazard-responsible" required></select>
+                        </div>
+                        <div class="form-group">
+                            <label>整改截止日期 <span class="required">*</span></label>
+                            <input type="date" id="hazard-deadline" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>隐患描述</label>
+                        <textarea id="hazard-description" rows="4" placeholder="请详细描述隐患情况"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('hazard-modal')">取消</button>
+                <button class="btn btn-primary" onclick="saveHazard()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="hazard-detail-modal" class="modal large">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>隐患详情</h3>
+                <button class="modal-close" onclick="closeModal('hazard-detail-modal')">&times;</button>
+            </div>
+            <div class="modal-body" id="hazard-detail-content">
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('hazard-detail-modal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="rectify-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>提交整改</h3>
+                <button class="modal-close" onclick="closeModal('rectify-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="rectify-form">
+                    <input type="hidden" id="rectify-hazard-id">
+                    <div class="form-group">
+                        <label>整改人 <span class="required">*</span></label>
+                        <select id="rectify-person" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label>整改描述 <span class="required">*</span></label>
+                        <textarea id="rectify-description" rows="4" required placeholder="请详细描述整改措施和结果"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('rectify-modal')">取消</button>
+                <button class="btn btn-primary" onclick="submitRectification()">提交整改</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="review-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>复验审核</h3>
+                <button class="modal-close" onclick="closeModal('review-modal')">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="review-form">
+                    <input type="hidden" id="review-hazard-id">
+                    <input type="hidden" id="review-rectification-id">
+                    <div class="form-group">
+                        <label>复验人 <span class="required">*</span></label>
+                        <select id="review-person" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label>复验结果 <span class="required">*</span></label>
+                        <select id="review-result" required>
+                            <option value="pass">通过</option>
+                            <option value="fail">不通过</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>复验意见 <span class="required">*</span></label>
+                        <textarea id="review-description" rows="4" required placeholder="请填写复验意见"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('review-modal')">取消</button>
+                <button class="btn btn-primary" onclick="submitReview()">提交复验</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast-container" class="toast-container"></div>
+
+    <div id="loading-overlay" class="loading-overlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">加载中...</div>
+    </div>
+
+    <script src="js/app.js"></script>
+</body>
+</html>
